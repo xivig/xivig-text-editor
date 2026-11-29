@@ -2,9 +2,39 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XIVIG TEXT EDITOR v2.0.4**!
+We are thrilled to announce **XIVIG TEXT EDITOR v2.0.5**!
 
-## 🚀 What's New & Fixed in v2.0.4
+## 🚀 What's New in v2.0.5
+
+### 🎨 10 Fully Functional Featured Themes
+- **Comprehensive Theme Suite**: 10 officially tuned themes with dedicated workbench CSS variables and CodeMirror 6 syntax highlight engines (`EditorView.theme` and `HighlightStyle`):
+  1. **Dracula (Official)**: Dark purple-slate (`#282a36`) with official high-contrast Dracula tokens.
+  2. **Tokyo Night**: Twilight indigo (`#1a1b26`) with soft blue and lavender accents.
+  3. **Cyberpunk 2077**: Deep obsidian (`#07080f`) with high-contrast neon cyan text and hot pink borders.
+  4. **One Dark Pro**: Atom-inspired balanced dark slate canvas and vibrant tokens.
+  5. **Monokai Pro**: Classic Sublime Text dark charcoal with lime green accent.
+  6. **Nord Frost**: Arctic north-bluish palette with ice-blue text.
+  7. **Gruvbox Dark**: Warm retro brown (`#282828`) with golden yellow accents.
+  8. **Catppuccin Mocha**: Soothing dark pastel palette (`#1e1e2e`) with pastel mauve highlights.
+  9. **Night Owl**: Midnight navy (`#011627`) tuned for low-light coding and accessibility.
+  10. **Polar Light**: Crisp daylight white (`#ffffff`) with cool slate text and sky-blue borders.
+
+### 🔘 Interactive 2-Row Rounded Theme Pills Bar
+- **Visual Design Matching**: Features a clean 2-row rounded pill bar matching our design language.
+- **One-Click Instant Preview**: Seamless theme preview and activation integrated into both **Settings** (`Ctrl+,`) and the **Welcome** screen.
+- **Active State Indicators**: Distinct active glow, outline borders, and checkmark icons for currently selected themes.
+
+### 🛠️ Theme Selection Submenu in Tools Menu
+- **Top Menubar Integration**: Direct access via **Tools ➔ Theme Selection**.
+- **Flyout Submenu with Indicators**: Features instant activation, live color swatches, active theme checkmarks, and one-click shortcuts to the **Theme Studio** and full theme settings.
+
+### ⚡ Command Palette & Marketplace Enhancements
+- **Quick Theme Commands**: Directly accessible via `Ctrl+Shift+P` (e.g. `Preferences: Color Theme: Gruvbox Dark`, `Preferences: Color Theme: Cyberpunk 2077`, etc.).
+- **Curated Marketplace Extensions**: Registered dedicated theme packages for Gruvbox Dark, Catppuccin Mocha, Night Owl, and Polar Light.
+
+---
+
+## 🚀 Improvements in v2.0.4
 
 ### ⚡ Swift Language Support & Toolchain Integration
 - **Swift Extension**: Complete Swift support including Lezer-based syntax highlighting, symbol parsing (`struct`, `class`, `actor`, `protocol`, `enum`, `func`, `var`/`let`), and keyword/type completions.

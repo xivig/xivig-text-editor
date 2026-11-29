@@ -1,6 +1,6 @@
 # XIVIG TEXT EDITOR 2.0 — Comprehensive How-To Guide 📖
 
-Welcome to the official user manual and how-to guide for **XIVIG TEXT EDITOR 2.0 — The Ultimate Developer Workspace** (Release 2.0.4 — Build 2.0.4). This document provides detailed, step-by-step instructions on utilizing every feature of Xivig to maximize your coding productivity.
+Welcome to the official user manual and how-to guide for **XIVIG TEXT EDITOR 2.0 — The Ultimate Developer Workspace** (Release 2.0.5 — Build 2.0.5). This document provides detailed, step-by-step instructions on utilizing every feature of Xivig to maximize your coding productivity.
 
 ### Product Principles
 - **Lightweight and Fast** • **Keyboard-First** • **Beautiful and Customizable** • **Intelligent Coding Assistance** • **Excellent Web Development Experience** • **Secure Extension Ecosystem** • **Reliable Across Windows, macOS and Linux**
@@ -258,19 +258,27 @@ Xivig 2.0 includes built-in syntax-aware Rainbow Brackets and Indentation Guides
 
 ## 13. Themes & Graphical Settings
 
-### Color Themes (10 Official Themes)
-* **Opening Theme Selector**: Press `Ctrl+K Ctrl+T` or navigate to Settings (`Ctrl+,`) ➔ **Color Themes**.
-* **Available Themes**:
-  1. **Xivig Dark (Default)**: Balanced high-contrast dark theme.
-  2. **Dracula (Official)**: Official Dracula color palette with refined token contrast and optical ligature alignment.
-  3. **Monokai Pro**: Classic Sublime Text high-contrast palette.
-  4. **One Dark Pro**: Atom-inspired warm dark theme.
-  5. **Solarized Light**: Clean, low-contrast daylight theme.
-  6. **Nord Theme**: Arctic blue-tinted cool palette.
-  7. **Tokyo Night**: Vibrant neon Japanese evening aesthetic.
-  8. **Cyberpunk 2077**: Electric yellow and deep blue high-contrast cyberpunk styling.
-  9. **GitHub Dark**: Professional dark grey GitHub interface styling.
-  10. **SynthWave '84**: 80s retro neon aesthetic.
+### Color Themes (10 Fully Functional Themes)
+* **Ways to Select & Switch Themes**:
+  1. **Top Menu Bar**: Click **Tools ➔ Theme Selection** to open the instant flyout submenu with active indicators and color swatches.
+  2. **Interactive Theme Pill Bar**: Open Settings (`Ctrl+,`) or the **Welcome** page to select from the 2-row rounded theme pill bar.
+  3. **Command Palette (`Ctrl+Shift+P`)**: Search `Preferences: Color Theme: <Theme Name>`.
+* **Featured Themes**:
+  1. **Dracula (Official)**: Dark purple-slate (`#282a36`) with official high-contrast Dracula tokens.
+  2. **Tokyo Night**: Twilight indigo (`#1a1b26`) with neon blue and lavender accents.
+  3. **Cyberpunk 2077**: Deep obsidian (`#07080f`) with high-contrast neon cyan text and hot pink borders.
+  4. **One Dark Pro**: Atom-inspired balanced dark slate canvas and vibrant tokens.
+  5. **Monokai Pro**: Classic Sublime Text dark charcoal with lime green accent.
+  6. **Nord Frost**: Arctic north-bluish palette with ice-blue text.
+  7. **Gruvbox Dark**: Warm retro brown (`#282828`) with golden yellow accents.
+  8. **Catppuccin Mocha**: Soothing dark pastel palette (`#1e1e2e`) with pastel mauve highlights.
+  9. **Night Owl**: Midnight navy (`#011627`) tuned for low-light coding and accessibility.
+  10. **Polar Light**: Crisp daylight white (`#ffffff`) with cool slate text and sky-blue borders.
+* **Additional Built-in Themes**:
+  * **Xivig Dark (Default)**: Clean, low-distraction dark theme.
+  * **SynthWave '84**: 80s retro neon aesthetic.
+  * **GitHub Dark**: Official GitHub dark mode styling.
+  * **Solarized Light**: Clean, low-contrast daylight theme.
 
 ### VS Code-Style Settings (`Ctrl+,`)
 * **Live Search**: Type into the top search bar to filter settings dynamically.

@@ -1117,8 +1117,8 @@ ipcMain.handle('updater:check', async (event) => {
   if (!validateIpcSender(event)) {
     return {
       updateAvailable: false,
-      currentVersion: app.getVersion() || '2.0.4',
-      latestVersion: app.getVersion() || '2.0.4',
+      currentVersion: app.getVersion() || '2.0.5',
+      latestVersion: app.getVersion() || '2.0.5',
       error: 'Unauthorized IPC invocation',
     };
   }
@@ -1156,7 +1156,7 @@ ipcMain.handle('app:info', async (event) => {
   if (!validateIpcSender(event)) return null;
   return {
     name: app.getName() || 'Xivig Text Editor',
-    version: app.getVersion() || '2.0.4',
+    version: app.getVersion() || '2.0.5',
     electron: process.versions.electron,
     node: process.versions.node,
     chrome: process.versions.chrome,
