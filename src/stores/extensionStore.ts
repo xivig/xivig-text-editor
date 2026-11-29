@@ -138,6 +138,78 @@ The official dark theme from GitHub. Crisp lines, balanced muted slates, and ele
     readme: `# SynthWave '84
 A neon-soaked retro 80s theme that transports your code editor straight into a synth soundtrack.`,
   },
+  {
+    id: 'xivig-theme-gruvbox-dark',
+    name: 'Gruvbox Dark',
+    publisher: 'morhetz',
+    version: '1.4.0',
+    category: 'Themes',
+    description: 'Retro groove color scheme for programmers with warm autumnal tones.',
+    iconBg: '#282828',
+    iconSymbol: '📦',
+    downloads: '420k',
+    rating: 4.9,
+    tags: ['theme', 'gruvbox', 'retro', 'dark', 'warm'],
+    themeId: 'gruvbox-dark',
+    readme: `# Gruvbox Dark for Xivig Editor
+Retro groove color scheme with warm, earthy tones:
+- Warm golden yellow, burnt orange, and forest green tokens
+- Soothing contrast designed for long coding sessions.`,
+  },
+  {
+    id: 'xivig-theme-catppuccin-mocha',
+    name: 'Catppuccin Mocha',
+    publisher: 'Catppuccin',
+    version: '2.5.0',
+    category: 'Themes',
+    description: 'Soothing dark pastel theme featuring rich lavender, mauve, and soft cyan.',
+    iconBg: '#1e1e2e',
+    iconSymbol: '☕',
+    downloads: '680k',
+    rating: 5.0,
+    tags: ['theme', 'catppuccin', 'mocha', 'pastel', 'dark'],
+    themeId: 'catppuccin-mocha',
+    readme: `# Catppuccin Mocha for Xivig Editor
+Warm and soothing pastel dark palette:
+- Luscious mauve and lavender accents
+- High comfort syntax tokens.`,
+  },
+  {
+    id: 'xivig-theme-night-owl',
+    name: 'Night Owl',
+    publisher: 'sarah.drasner',
+    version: '2.1.0',
+    category: 'Themes',
+    description: 'A theme for night owls tuned for accessibility, deep contrast, and low light coding.',
+    iconBg: '#011627',
+    iconSymbol: '🦉',
+    downloads: '510k',
+    rating: 5.0,
+    tags: ['theme', 'night-owl', 'accessible', 'navy', 'dark'],
+    themeId: 'night-owl',
+    readme: `# Night Owl for Xivig Editor
+Tuned for low-light coding and accessibility:
+- Deep navy background with vibrant teal and purple tokens
+- Built for maximum readability with minimal eye strain.`,
+  },
+  {
+    id: 'xivig-theme-polar-light',
+    name: 'Polar Light',
+    publisher: 'Arctic Ice Studio',
+    version: '1.2.0',
+    category: 'Themes',
+    description: 'A crisp, snow-white minimalist light theme with icy sky-blue accents.',
+    iconBg: '#ffffff',
+    iconSymbol: '☀️',
+    downloads: '195k',
+    rating: 4.8,
+    tags: ['theme', 'polar', 'light', 'clean', 'minimal'],
+    themeId: 'polar-light',
+    readme: `# Polar Light for Xivig Editor
+A crystal-clear, daylight-friendly light theme:
+- Pure white background with cool slate text and sky-blue borders
+- Ideal for high-glare environments and clean presentation.`,
+  },
 
   // --- LANGUAGES ---
   {
@@ -2188,7 +2260,7 @@ Atom's legendary editor theme:
     iconSymbol: '☕',
     downloads: '6.4M',
     rating: 4.9,
-    themeId: 'dracula',
+    themeId: 'catppuccin-mocha',
     tags: ['theme', 'catppuccin', 'pastel', 'mocha', 'latte'],
     readme: `# Catppuccin for Xivig
 Warm and soothing pastel color palette:
@@ -2260,7 +2332,7 @@ Clean modern color scheme:
     iconSymbol: '🦉',
     downloads: '5.2M',
     rating: 4.9,
-    themeId: 'cyberpunk',
+    themeId: 'night-owl',
     tags: ['theme', 'night-owl', 'accessible', 'contrast', 'low-light'],
     readme: `# Night Owl for Xivig
 Tuned for nighttime coding:

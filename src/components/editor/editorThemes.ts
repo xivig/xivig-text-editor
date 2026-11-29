@@ -568,26 +568,26 @@ const cyberpunkView = EditorView.theme(
   {
     '&': {
       color: '#e5e7eb',
-      backgroundColor: '#0d0f18',
+      backgroundColor: '#07080f',
       height: '100%',
     },
     '.cm-content': {
-      caretColor: '#fee801',
+      caretColor: '#00f0ff',
       fontFamily: 'var(--xivig-font-mono)',
       padding: '12px 0',
       color: '#e5e7eb',
     },
     '&.cm-focused .cm-cursor': {
-      borderLeftColor: '#fee801',
+      borderLeftColor: '#00f0ff',
       borderLeftWidth: '2px',
     },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
-      backgroundColor: 'rgba(254, 232, 1, 0.28) !important',
+      backgroundColor: 'rgba(0, 240, 255, 0.28) !important',
     },
     '.cm-gutters': {
-      backgroundColor: '#0a0c14',
-      color: '#ff003c',
-      borderRight: '1px solid #2a3356',
+      backgroundColor: '#05060a',
+      color: '#ff0055',
+      borderRight: '1px solid #2a1f3d',
       paddingRight: '6px',
     },
     '.cm-activeLine': {
@@ -595,7 +595,7 @@ const cyberpunkView = EditorView.theme(
     },
     '.cm-activeLineGutter': {
       backgroundColor: 'rgba(28, 34, 60, 0.5)',
-      color: '#fee801',
+      color: '#00f0ff',
     },
     '.cm-foldPlaceholder': {
       backgroundColor: '#1c223c',
@@ -603,15 +603,15 @@ const cyberpunkView = EditorView.theme(
       color: '#00f0ff',
     },
     '.cm-tooltip': {
-      border: '1px solid #fee801',
-      backgroundColor: '#121526',
-      color: '#e5e7eb',
+      border: '1px solid #ff0055',
+      backgroundColor: '#0f121d',
+      color: '#00f0ff',
       borderRadius: '4px',
     },
     '.cm-tooltip-autocomplete': {
       '& > ul > li[aria-selected]': {
-        backgroundColor: '#fee801',
-        color: '#0d0f18',
+        backgroundColor: '#00f0ff',
+        color: '#07080f',
         fontWeight: 'bold',
       },
     },
@@ -799,11 +799,328 @@ const synthwaveHighlight = HighlightStyle.define([
 ]);
 
 // -------------------------------------------------------------
+// 11. Gruvbox Dark
+// -------------------------------------------------------------
+const gruvboxDarkView = EditorView.theme(
+  {
+    '&': {
+      color: '#ebdbb2',
+      backgroundColor: '#282828',
+      height: '100%',
+    },
+    '.cm-content': {
+      caretColor: '#fabd2f',
+      fontFamily: 'var(--xivig-font-mono)',
+      padding: '12px 0',
+      color: '#ebdbb2',
+    },
+    '&.cm-focused .cm-cursor': {
+      borderLeftColor: '#fabd2f',
+      borderLeftWidth: '2px',
+    },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
+      backgroundColor: 'rgba(215, 153, 33, 0.35) !important',
+    },
+    '.cm-gutters': {
+      backgroundColor: '#1d2021',
+      color: '#928374',
+      borderRight: '1px solid #3c3836',
+      paddingRight: '6px',
+    },
+    '.cm-activeLine': {
+      backgroundColor: 'rgba(60, 56, 54, 0.4)',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: 'rgba(60, 56, 54, 0.6)',
+      color: '#ebdbb2',
+    },
+    '.cm-foldPlaceholder': {
+      backgroundColor: '#3c3836',
+      border: 'none',
+      color: '#fabd2f',
+    },
+    '.cm-tooltip': {
+      border: '1px solid #504945',
+      backgroundColor: '#1d2021',
+      color: '#ebdbb2',
+      borderRadius: '4px',
+    },
+    '.cm-tooltip-autocomplete': {
+      '& > ul > li[aria-selected]': {
+        backgroundColor: '#fabd2f',
+        color: '#282828',
+        fontWeight: 'bold',
+      },
+    },
+  },
+  { dark: true }
+);
+
+const gruvboxDarkHighlight = HighlightStyle.define([
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: '#fb4934', fontWeight: 'bold' },
+  { tag: [t.tagName, t.standard(t.tagName), t.special(t.tagName)], color: '#83a598', fontStyle: 'normal' },
+  { tag: t.angleBracket, color: '#fe8019', fontVariantLigatures: 'none', fontFeatureSettings: '"liga" 0, "calt" 0' },
+  { tag: [t.operator, t.punctuation], color: '#fe8019' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.labelName], color: '#b8bb26' },
+  { tag: [t.string, t.special(t.string), t.character, t.inserted], color: '#b8bb26' },
+  { tag: [t.number, t.atom, t.bool, t.constant(t.name), t.color], color: '#d3869b' },
+  { tag: [t.typeName, t.className, t.namespace, t.standard(t.typeName)], color: '#fabd2f', fontStyle: 'italic' },
+  { tag: [t.variableName, t.name, t.definition(t.name)], color: '#ebdbb2' },
+  { tag: [t.propertyName, t.attributeName], color: '#8ec07c' },
+  { tag: [t.meta, t.comment, t.lineComment, t.blockComment, t.docComment], color: '#928374', fontStyle: 'italic' },
+  { tag: [t.escape, t.regexp], color: '#8ec07c' },
+  { tag: t.strong, fontWeight: 'bold' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.link, color: '#83a598', textDecoration: 'underline' },
+  { tag: t.heading, fontWeight: 'bold', color: '#fabd2f' },
+  { tag: t.invalid, color: '#fb4934' },
+]);
+
+// -------------------------------------------------------------
+// 12. Catppuccin Mocha
+// -------------------------------------------------------------
+const catppuccinMochaView = EditorView.theme(
+  {
+    '&': {
+      color: '#cdd6f4',
+      backgroundColor: '#1e1e2e',
+      height: '100%',
+    },
+    '.cm-content': {
+      caretColor: '#f5c2e7',
+      fontFamily: 'var(--xivig-font-mono)',
+      padding: '12px 0',
+      color: '#cdd6f4',
+    },
+    '&.cm-focused .cm-cursor': {
+      borderLeftColor: '#f5c2e7',
+      borderLeftWidth: '2px',
+    },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
+      backgroundColor: 'rgba(203, 166, 247, 0.28) !important',
+    },
+    '.cm-gutters': {
+      backgroundColor: '#181825',
+      color: '#6c7086',
+      borderRight: '1px solid #313244',
+      paddingRight: '6px',
+    },
+    '.cm-activeLine': {
+      backgroundColor: 'rgba(49, 50, 68, 0.35)',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: 'rgba(49, 50, 68, 0.5)',
+      color: '#cdd6f4',
+    },
+    '.cm-foldPlaceholder': {
+      backgroundColor: '#313244',
+      border: 'none',
+      color: '#cba6f7',
+    },
+    '.cm-tooltip': {
+      border: '1px solid #313244',
+      backgroundColor: '#181825',
+      color: '#cdd6f4',
+      borderRadius: '4px',
+    },
+    '.cm-tooltip-autocomplete': {
+      '& > ul > li[aria-selected]': {
+        backgroundColor: '#cba6f7',
+        color: '#11111b',
+        fontWeight: 'bold',
+      },
+    },
+  },
+  { dark: true }
+);
+
+const catppuccinMochaHighlight = HighlightStyle.define([
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: '#cba6f7', fontWeight: 'bold' },
+  { tag: [t.tagName, t.standard(t.tagName), t.special(t.tagName)], color: '#89b4fa', fontStyle: 'normal' },
+  { tag: t.angleBracket, color: '#9399b2', fontVariantLigatures: 'none', fontFeatureSettings: '"liga" 0, "calt" 0' },
+  { tag: [t.operator, t.punctuation], color: '#89dceb' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.labelName], color: '#89b4fa' },
+  { tag: [t.string, t.special(t.string), t.character, t.inserted], color: '#a6e3a1' },
+  { tag: [t.number, t.atom, t.bool, t.constant(t.name), t.color], color: '#fab387' },
+  { tag: [t.typeName, t.className, t.namespace, t.standard(t.typeName)], color: '#f9e2af', fontStyle: 'italic' },
+  { tag: [t.variableName, t.name, t.definition(t.name)], color: '#cdd6f4' },
+  { tag: [t.propertyName, t.attributeName], color: '#f5c2e7' },
+  { tag: [t.meta, t.comment, t.lineComment, t.blockComment, t.docComment], color: '#6c7086', fontStyle: 'italic' },
+  { tag: [t.escape, t.regexp], color: '#f5c2e7' },
+  { tag: t.strong, fontWeight: 'bold' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.link, color: '#89b4fa', textDecoration: 'underline' },
+  { tag: t.heading, fontWeight: 'bold', color: '#f9e2af' },
+  { tag: t.invalid, color: '#f38ba8' },
+]);
+
+// -------------------------------------------------------------
+// 13. Night Owl
+// -------------------------------------------------------------
+const nightOwlView = EditorView.theme(
+  {
+    '&': {
+      color: '#d6deeb',
+      backgroundColor: '#011627',
+      height: '100%',
+    },
+    '.cm-content': {
+      caretColor: '#80cbc4',
+      fontFamily: 'var(--xivig-font-mono)',
+      padding: '12px 0',
+      color: '#d6deeb',
+    },
+    '&.cm-focused .cm-cursor': {
+      borderLeftColor: '#80cbc4',
+      borderLeftWidth: '2px',
+    },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
+      backgroundColor: 'rgba(29, 59, 83, 0.7) !important',
+    },
+    '.cm-gutters': {
+      backgroundColor: '#01111d',
+      color: '#5f7e97',
+      borderRight: '1px solid #0b2942',
+      paddingRight: '6px',
+    },
+    '.cm-activeLine': {
+      backgroundColor: 'rgba(11, 41, 66, 0.4)',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: 'rgba(11, 41, 66, 0.6)',
+      color: '#d6deeb',
+    },
+    '.cm-foldPlaceholder': {
+      backgroundColor: '#0b2942',
+      border: 'none',
+      color: '#82aaff',
+    },
+    '.cm-tooltip': {
+      border: '1px solid #0b2942',
+      backgroundColor: '#01111d',
+      color: '#d6deeb',
+      borderRadius: '4px',
+    },
+    '.cm-tooltip-autocomplete': {
+      '& > ul > li[aria-selected]': {
+        backgroundColor: '#82aaff',
+        color: '#011627',
+        fontWeight: 'bold',
+      },
+    },
+  },
+  { dark: true }
+);
+
+const nightOwlHighlight = HighlightStyle.define([
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: '#c792ea', fontWeight: 'bold' },
+  { tag: [t.tagName, t.standard(t.tagName), t.special(t.tagName)], color: '#caece6', fontStyle: 'normal' },
+  { tag: t.angleBracket, color: '#d6deeb', fontVariantLigatures: 'none', fontFeatureSettings: '"liga" 0, "calt" 0' },
+  { tag: [t.operator, t.punctuation], color: '#7fdbca' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.labelName], color: '#82aaff' },
+  { tag: [t.string, t.special(t.string), t.character, t.inserted], color: '#ecc48d' },
+  { tag: [t.number, t.atom, t.bool, t.constant(t.name), t.color], color: '#f78c6c' },
+  { tag: [t.typeName, t.className, t.namespace, t.standard(t.typeName)], color: '#addb67', fontStyle: 'italic' },
+  { tag: [t.variableName, t.name, t.definition(t.name)], color: '#d6deeb' },
+  { tag: [t.propertyName, t.attributeName], color: '#7fdbca' },
+  { tag: [t.meta, t.comment, t.lineComment, t.blockComment, t.docComment], color: '#637777', fontStyle: 'italic' },
+  { tag: [t.escape, t.regexp], color: '#ecc48d' },
+  { tag: t.strong, fontWeight: 'bold' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.link, color: '#80cbc4', textDecoration: 'underline' },
+  { tag: t.heading, fontWeight: 'bold', color: '#82aaff' },
+  { tag: t.invalid, color: '#ef5350' },
+]);
+
+// -------------------------------------------------------------
+// 14. Polar Light
+// -------------------------------------------------------------
+const polarLightView = EditorView.theme(
+  {
+    '&': {
+      color: '#0f172a',
+      backgroundColor: '#ffffff',
+      height: '100%',
+    },
+    '.cm-content': {
+      caretColor: '#0284c7',
+      fontFamily: 'var(--xivig-font-mono)',
+      padding: '12px 0',
+      color: '#0f172a',
+    },
+    '&.cm-focused .cm-cursor': {
+      borderLeftColor: '#0284c7',
+      borderLeftWidth: '2px',
+    },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
+      backgroundColor: 'rgba(14, 165, 233, 0.2) !important',
+    },
+    '.cm-gutters': {
+      backgroundColor: '#f8fafc',
+      color: '#94a3b8',
+      borderRight: '1px solid #e2e8f0',
+      paddingRight: '6px',
+    },
+    '.cm-activeLine': {
+      backgroundColor: 'rgba(241, 245, 249, 0.7)',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: 'rgba(226, 232, 240, 0.6)',
+      color: '#0f172a',
+    },
+    '.cm-foldPlaceholder': {
+      backgroundColor: '#e2e8f0',
+      border: 'none',
+      color: '#0284c7',
+    },
+    '.cm-tooltip': {
+      border: '1px solid #7dd3fc',
+      backgroundColor: '#ffffff',
+      color: '#0f172a',
+      borderRadius: '4px',
+    },
+    '.cm-tooltip-autocomplete': {
+      '& > ul > li[aria-selected]': {
+        backgroundColor: '#0284c7',
+        color: '#ffffff',
+        fontWeight: 'bold',
+      },
+    },
+  },
+  { dark: false }
+);
+
+const polarLightHighlight = HighlightStyle.define([
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: '#7c3aed', fontWeight: 'bold' },
+  { tag: [t.tagName, t.standard(t.tagName), t.special(t.tagName)], color: '#0284c7', fontStyle: 'normal' },
+  { tag: t.angleBracket, color: '#475569', fontVariantLigatures: 'none', fontFeatureSettings: '"liga" 0, "calt" 0' },
+  { tag: [t.operator, t.punctuation], color: '#0f172a' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.labelName], color: '#0369a1' },
+  { tag: [t.string, t.special(t.string), t.character, t.inserted], color: '#059669' },
+  { tag: [t.number, t.atom, t.bool, t.constant(t.name), t.color], color: '#d97706' },
+  { tag: [t.typeName, t.className, t.namespace, t.standard(t.typeName)], color: '#d97706', fontStyle: 'italic' },
+  { tag: [t.variableName, t.name, t.definition(t.name)], color: '#0f172a' },
+  { tag: [t.propertyName, t.attributeName], color: '#2563eb' },
+  { tag: [t.meta, t.comment, t.lineComment, t.blockComment, t.docComment], color: '#64748b', fontStyle: 'italic' },
+  { tag: [t.escape, t.regexp], color: '#059669' },
+  { tag: t.strong, fontWeight: 'bold' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.link, color: '#0284c7', textDecoration: 'underline' },
+  { tag: t.heading, fontWeight: 'bold', color: '#0369a1' },
+  { tag: t.invalid, color: '#dc2626' },
+]);
+
+// -------------------------------------------------------------
 // Theme Mapper
 // -------------------------------------------------------------
 export function getEditorTheme(themeId: ThemeId): Extension {
   switch (themeId) {
     case 'monokai':
+    case 'monokai-pro':
       return [monokaiView, syntaxHighlighting(monokaiHighlight)];
     case 'dracula':
       return [draculaView, syntaxHighlighting(draculaHighlight)];
@@ -812,11 +1129,20 @@ export function getEditorTheme(themeId: ThemeId): Extension {
     case 'solarized-light':
       return [solarizedLightView, syntaxHighlighting(solarizedLightHighlight)];
     case 'nord':
+    case 'nord-frost':
       return [nordView, syntaxHighlighting(nordHighlight)];
     case 'tokyo-night':
       return [tokyoNightView, syntaxHighlighting(tokyoNightHighlight)];
     case 'cyberpunk':
       return [cyberpunkView, syntaxHighlighting(cyberpunkHighlight)];
+    case 'gruvbox-dark':
+      return [gruvboxDarkView, syntaxHighlighting(gruvboxDarkHighlight)];
+    case 'catppuccin-mocha':
+      return [catppuccinMochaView, syntaxHighlighting(catppuccinMochaHighlight)];
+    case 'night-owl':
+      return [nightOwlView, syntaxHighlighting(nightOwlHighlight)];
+    case 'polar-light':
+      return [polarLightView, syntaxHighlighting(polarLightHighlight)];
     case 'github-dark':
       return [githubDarkView, syntaxHighlighting(githubDarkHighlight)];
     case 'synthwave':
@@ -827,4 +1153,15 @@ export function getEditorTheme(themeId: ThemeId): Extension {
   }
 }
 
-export { draculaHighlight, draculaView };
+export {
+  draculaHighlight,
+  draculaView,
+  gruvboxDarkView,
+  gruvboxDarkHighlight,
+  catppuccinMochaView,
+  catppuccinMochaHighlight,
+  nightOwlView,
+  nightOwlHighlight,
+  polarLightView,
+  polarLightHighlight,
+};

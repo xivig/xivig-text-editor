@@ -28,6 +28,7 @@ import {
 import { useSettingsStore, UserSettings, defaultSettings } from '../../stores/settingsStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { themes, ThemeId } from '../../styles/themes';
+import { ThemePillsBar } from '../common/ThemePillsBar';
 
 // -------------------------------------------------------------
 // Setting Item Interface
@@ -902,18 +903,34 @@ export const SettingsView: React.FC = () => {
                         )}
 
                         {def.type === 'theme' && (
-                          <div>
-                            <select
-                              value={val}
-                              onChange={(e) => def.setValue(e.target.value, updateSettings)}
-                              style={{ ...selectControlStyle, marginBottom: '14px', width: '280px' }}
-                            >
-                              {Object.values(themes).map((th) => (
-                                <option key={th.id} value={th.id}>
-                                  {th.name}
-                                </option>
-                              ))}
-                            </select>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '100%', maxWidth: '100%' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                              <select
+                                value={val}
+                                onChange={(e) => def.setValue(e.target.value, updateSettings)}
+                                style={{ ...selectControlStyle, width: '280px' }}
+                              >
+                                {Object.values(themes).map((th) => (
+                                  <option key={th.id} value={th.id}>
+                                    {th.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <span style={{ fontSize: '12px', color: 'var(--xivig-text-dim)' }}>
+                                Instant 1-click theme switching
+                              </span>
+                            </div>
+
+                            {/* 10 Fully Functional Theme Pills (Official Visualizer) */}
+                            <div>
+                              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--xivig-text-muted)', marginBottom: '8px' }}>
+                                Featured Color Themes
+                              </div>
+                              <ThemePillsBar
+                                currentTheme={settings.theme}
+                                onThemeSelect={(id) => updateSettings({ theme: id })}
+                              />
+                            </div>
 
                             {/* Theme Swatches Preview Grid */}
                             <div style={themePaletteGridStyle}>

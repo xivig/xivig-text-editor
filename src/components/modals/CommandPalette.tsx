@@ -8,6 +8,7 @@ import { useBuildStore } from '../../stores/buildStore';
 import { useExtensionStore } from '../../stores/extensionStore';
 import { useLiveServerStore } from '../../stores/liveServerStore';
 import { useUpdateStore } from '../../stores/updateStore';
+import { FEATURED_THEME_PILLS } from '../../styles/themes';
 import { getActiveEditorView } from '../editor/editorViewRegistry';
 import {
   goToDefinition,
@@ -1313,6 +1314,12 @@ export const CommandPalette: React.FC = () => {
       title: 'Theme Studio & Color Palette Customizer',
       action: () => useUIStore.getState().openThemeEditor(),
     },
+    ...FEATURED_THEME_PILLS.map((pill) => ({
+      id: `preferences:theme:${pill.id}`,
+      category: 'Preferences',
+      title: `Preferences: Color Theme: ${pill.name}`,
+      action: () => useSettingsStore.getState().updateSettings({ theme: pill.id }),
+    })),
     {
       id: 'preferences:formatting',
       category: 'Preferences',

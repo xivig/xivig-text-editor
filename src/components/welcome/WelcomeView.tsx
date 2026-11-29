@@ -15,6 +15,7 @@ import {
   Cpu,
   Layers,
   ArrowRight,
+  Palette,
 } from 'lucide-react';
 import logoUrl from '../../assets/logo.png';
 import { useEditorStore, WELCOME_MARKDOWN_CONTENT } from '../../stores/editorStore';
@@ -22,6 +23,7 @@ import { useFileStore } from '../../stores/fileStore';
 import { useUIStore } from '../../stores/uiStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { detectLanguageName } from '../editor/languageSupport';
+import { ThemePillsBar } from '../common/ThemePillsBar';
 import pkg from '../../../package.json';
 
 export const WelcomeView: React.FC = () => {
@@ -213,6 +215,40 @@ export const WelcomeView: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Featured Color Themes Selector */}
+        {viewMode === 'modern' && (
+          <div
+            className="xivig-welcome-card"
+            style={{
+              marginBottom: '20px',
+              padding: '16px 20px',
+              backgroundColor: 'var(--xivig-surface)',
+              border: '1px solid var(--xivig-border-subtle)',
+              borderRadius: '8px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '12px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Palette size={16} color="var(--xivig-accent)" />
+                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--xivig-text)' }}>
+                  Color Themes
+                </span>
+              </div>
+              <span style={{ fontSize: '12px', color: 'var(--xivig-text-dim)' }}>
+                Select any theme for instant 1-click preview
+              </span>
+            </div>
+            <ThemePillsBar />
+          </div>
+        )}
 
         {/* Content Body */}
         {viewMode === 'modern' ? (
