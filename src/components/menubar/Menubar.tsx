@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Check, Palette } from 'lucide-react';
 import { useEditorStore } from '../../stores/editorStore';
 import { useFileStore } from '../../stores/fileStore';
 import { useUIStore } from '../../stores/uiStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+import { FEATURED_THEME_PILLS, themes, ThemeId } from '../../styles/themes';
 import { useBuildStore } from '../../stores/buildStore';
 import { useLiveServerStore } from '../../stores/liveServerStore';
 import { getActiveEditorView } from '../editor/editorViewRegistry';
@@ -280,6 +281,169 @@ export const Menubar: React.FC = () => {
             action: () => useUIStore.getState().openProjectSwitcherModal(),
           },
         ]),
+  ];
+
+  const currentTheme = useSettingsStore((state) => state.settings.theme);
+  const updateSettings = useSettingsStore((state) => state.updateSettings);
+
+  const isThemeActive = (themeId: string) => {
+    if (currentTheme === themeId) return true;
+    if (themeId === 'monokai' && currentTheme === 'monokai-pro') return true;
+    if (themeId === 'monokai-pro' && currentTheme === 'monokai') return true;
+    if (themeId === 'nord' && currentTheme === 'nord-frost') return true;
+    if (themeId === 'nord-frost' && currentTheme === 'nord') return true;
+    return false;
+  };
+
+  const themeSubmenuItems: MenuItem[] = [
+    ...FEATURED_THEME_PILLS.map((pill) => {
+      const active = isThemeActive(pill.id);
+      return {
+        label: (
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
+            <span
+              style={{
+                width: '10px',
+                height: '10px',
+                borderRadius: '50%',
+                backgroundColor: pill.pillText,
+                border: `1px solid ${pill.pillBorder}`,
+                flexShrink: 0,
+                display: 'inline-block',
+              }}
+            />
+            <span style={{ fontWeight: active ? 600 : 400, color: active ? 'var(--xivig-accent)' : 'inherit' }}>
+              {pill.name}
+            </span>
+            {active && (
+              <span style={{ marginLeft: 'auto', color: 'var(--xivig-accent)', display: 'flex', alignItems: 'center' }}>
+                <Check size={13} strokeWidth={2.5} />
+              </span>
+            )}
+          </span>
+        ),
+        action: () => updateSettings({ theme: pill.id }),
+      };
+    }),
+    { divider: true, label: '' },
+    {
+      label: (
+        <span style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
+          <span
+            style={{
+              width: '10px',
+              height: '10px',
+              borderRadius: '50%',
+              backgroundColor: '#6c8cff',
+              border: '1px solid #2c313d',
+              flexShrink: 0,
+              display: 'inline-block',
+            }}
+          />
+          <span style={{ fontWeight: currentTheme === 'xivig-dark' ? 600 : 400, color: currentTheme === 'xivig-dark' ? 'var(--xivig-accent)' : 'inherit' }}>
+            Xivig Dark (Default)
+          </span>
+          {currentTheme === 'xivig-dark' && (
+            <span style={{ marginLeft: 'auto', color: 'var(--xivig-accent)', display: 'flex', alignItems: 'center' }}>
+              <Check size={13} strokeWidth={2.5} />
+            </span>
+          )}
+        </span>
+      ),
+      action: () => updateSettings({ theme: 'xivig-dark' }),
+    },
+    {
+      label: (
+        <span style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
+          <span
+            style={{
+              width: '10px',
+              height: '10px',
+              borderRadius: '50%',
+              backgroundColor: '#ff7edb',
+              border: '1px solid #463f63',
+              flexShrink: 0,
+              display: 'inline-block',
+            }}
+          />
+          <span style={{ fontWeight: currentTheme === 'synthwave' ? 600 : 400, color: currentTheme === 'synthwave' ? 'var(--xivig-accent)' : 'inherit' }}>
+            SynthWave '84
+          </span>
+          {currentTheme === 'synthwave' && (
+            <span style={{ marginLeft: 'auto', color: 'var(--xivig-accent)', display: 'flex', alignItems: 'center' }}>
+              <Check size={13} strokeWidth={2.5} />
+            </span>
+          )}
+        </span>
+      ),
+      action: () => updateSettings({ theme: 'synthwave' }),
+    },
+    {
+      label: (
+        <span style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
+          <span
+            style={{
+              width: '10px',
+              height: '10px',
+              borderRadius: '50%',
+              backgroundColor: '#58a6ff',
+              border: '1px solid #30363d',
+              flexShrink: 0,
+              display: 'inline-block',
+            }}
+          />
+          <span style={{ fontWeight: currentTheme === 'github-dark' ? 600 : 400, color: currentTheme === 'github-dark' ? 'var(--xivig-accent)' : 'inherit' }}>
+            GitHub Dark
+          </span>
+          {currentTheme === 'github-dark' && (
+            <span style={{ marginLeft: 'auto', color: 'var(--xivig-accent)', display: 'flex', alignItems: 'center' }}>
+              <Check size={13} strokeWidth={2.5} />
+            </span>
+          )}
+        </span>
+      ),
+      action: () => updateSettings({ theme: 'github-dark' }),
+    },
+    {
+      label: (
+        <span style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
+          <span
+            style={{
+              width: '10px',
+              height: '10px',
+              borderRadius: '50%',
+              backgroundColor: '#268bd2',
+              border: '1px solid #d3cfc5',
+              flexShrink: 0,
+              display: 'inline-block',
+            }}
+          />
+          <span style={{ fontWeight: currentTheme === 'solarized-light' ? 600 : 400, color: currentTheme === 'solarized-light' ? 'var(--xivig-accent)' : 'inherit' }}>
+            Solarized Light
+          </span>
+          {currentTheme === 'solarized-light' && (
+            <span style={{ marginLeft: 'auto', color: 'var(--xivig-accent)', display: 'flex', alignItems: 'center' }}>
+              <Check size={13} strokeWidth={2.5} />
+            </span>
+          )}
+        </span>
+      ),
+      action: () => updateSettings({ theme: 'solarized-light' }),
+    },
+    { divider: true, label: '' },
+    {
+      label: (
+        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Palette size={13} color="var(--xivig-accent)" />
+          <span>Theme Studio & Customizer...</span>
+        </span>
+      ),
+      action: () => useUIStore.getState().openThemeEditor(),
+    },
+    {
+      label: 'More Themes in Settings...',
+      action: () => useEditorStore.getState().openSettings(),
+    },
   ];
 
   const menus: Record<string, MenuItem[]> = {
@@ -751,6 +915,10 @@ export const Menubar: React.FC = () => {
         label: 'Command Palette...',
         shortcut: 'Ctrl+Shift+P',
         action: openCommandPalette,
+      },
+      {
+        label: 'Theme Selection',
+        children: themeSubmenuItems,
       },
       { divider: true, label: '' },
       {
