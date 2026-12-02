@@ -63,7 +63,7 @@ export const ActivityBar: React.FC = () => {
         {downloadedInfo && (
           <button
             onClick={() => applyAndRestart()}
-            title={`Update Ready: Click to Restart Xivig and apply v${downloadedInfo.version}`}
+            title={`Update Ready: Click to Restart XivCode and apply v${downloadedInfo.version}`}
             style={{
               ...iconBtnStyle,
               color: '#35b779',

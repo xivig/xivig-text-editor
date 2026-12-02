@@ -56,7 +56,7 @@ interface EditorState {
   openSettings: () => void;
 }
 
-export const WELCOME_MARKDOWN_CONTENT = `# Xivig Editor
+export const WELCOME_MARKDOWN_CONTENT = `# XivCode
 
 A modern, lightweight, high-performance desktop code editor inspired by Sublime Text.
 

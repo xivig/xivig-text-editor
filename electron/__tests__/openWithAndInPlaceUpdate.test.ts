@@ -6,13 +6,13 @@ import { extractPathFromArgv } from '../main/pathUtils';
 describe('Windows Explorer "Open with" & In-Place Update Pipeline', () => {
   describe('extractPathFromArgv', () => {
     it('returns null when no file or folder arguments are provided', () => {
-      const res = extractPathFromArgv(['Xivig Text Editor.exe']);
+      const res = extractPathFromArgv(['XivCode.exe']);
       expect(res).toBeNull();
     });
 
     it('ignores CLI flags and options', () => {
       const res = extractPathFromArgv([
-        'Xivig Text Editor.exe',
+        'XivCode.exe',
         '--updated',
         '--force-run',
         '-v',
@@ -24,7 +24,7 @@ describe('Windows Explorer "Open with" & In-Place Update Pipeline', () => {
 
     it('resolves an existing target file path passed as argument', () => {
       const packageJsonPath = path.resolve(__dirname, '../../package.json');
-      const res = extractPathFromArgv(['Xivig Text Editor.exe', packageJsonPath]);
+      const res = extractPathFromArgv(['XivCode.exe', packageJsonPath]);
       expect(res).toBe(packageJsonPath);
     });
 
@@ -44,9 +44,9 @@ describe('Windows Explorer "Open with" & In-Place Update Pipeline', () => {
       const content = fs.readFileSync(installerNshPath, 'utf-8');
 
       // Verifies right-click context menu registration for files, directories, and background
-      expect(content).toContain('WriteRegStr SHELL_CONTEXT "Software\\Classes\\*\\shell\\Open with Xivig Text Editor"');
-      expect(content).toContain('WriteRegStr SHELL_CONTEXT "Software\\Classes\\Directory\\shell\\Open with Xivig Text Editor"');
-      expect(content).toContain('WriteRegStr SHELL_CONTEXT "Software\\Classes\\Directory\\Background\\shell\\Open with Xivig Text Editor"');
+      expect(content).toContain('WriteRegStr SHELL_CONTEXT "Software\\Classes\\*\\shell\\Open with XivCode"');
+      expect(content).toContain('WriteRegStr SHELL_CONTEXT "Software\\Classes\\Directory\\shell\\Open with XivCode"');
+      expect(content).toContain('WriteRegStr SHELL_CONTEXT "Software\\Classes\\Directory\\Background\\shell\\Open with XivCode"');
 
       // Verifies in-place update protection (does not delete $INSTDIR during update)
       expect(content).toContain('customRemoveFiles');

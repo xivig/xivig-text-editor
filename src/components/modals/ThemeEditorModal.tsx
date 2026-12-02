@@ -178,7 +178,7 @@ export const ThemeEditorModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 }}
               >
                 <div>
-                  <span style={{ color: customTheme.syntaxComment }}>// Xivig Live Syntax Preview</span>
+                  <span style={{ color: customTheme.syntaxComment }}>// XivCode Live Syntax Preview</span>
                 </div>
                 <div>
                   <span style={{ color: customTheme.syntaxKeyword }}>import</span> {'{'} <span style={{ color: customTheme.syntaxType }}>EditorState</span> {'}'}{' '}

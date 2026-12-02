@@ -1,12 +1,12 @@
-# XIVIG TEXT EDITOR 2.0 — Comprehensive How-To Guide 📖
+# XivCode 2.0 — Comprehensive How-To Guide 📖
 
-Welcome to the official user manual and how-to guide for **XIVIG TEXT EDITOR 2.0 — The Ultimate Developer Workspace** (Release 2.0.5 — Build 2.0.5). This document provides detailed, step-by-step instructions on utilizing every feature of Xivig to maximize your coding productivity.
+Welcome to the official user manual and how-to guide for **XivCode 2.0 — The Ultimate Developer Workspace** (Release 2.0.6 — Build 2.0.6). This document provides detailed, step-by-step instructions on utilizing every feature of XivCode to maximize your coding productivity.
 
 ### Product Principles
 - **Lightweight and Fast** • **Keyboard-First** • **Beautiful and Customizable** • **Intelligent Coding Assistance** • **Excellent Web Development Experience** • **Secure Extension Ecosystem** • **Reliable Across Windows, macOS and Linux**
 
 ### Definition of Done
-Every feature in Xivig 2.0 is functionally implemented, customizable via settings, accessible via keyboard shortcuts, integrated with the Command Palette (`Ctrl+Shift+P`), guarded by error handling, verified with automated tests, and documented here.
+Every feature in XivCode 2.0 is functionally implemented, customizable via settings, accessible via keyboard shortcuts, integrated with the Command Palette (`Ctrl+Shift+P`), guarded by error handling, verified with automated tests, and documented here.
 
 ---
 
@@ -35,12 +35,12 @@ Every feature in Xivig 2.0 is functionally implemented, customizable via setting
 ## 1. Getting Started
 
 ### Launching the Application
-- **Windows**: Run `Xivig Text Editor.exe` or launch from the Start Menu / Desktop shortcut.
-- **Linux**: Execute the `.AppImage` (ensure executable permission: `chmod +x Xivig-Text-Editor-*.AppImage`) or install the `.deb` package (`sudo dpkg -i xivig-text-editor_*.deb`).
-- **macOS**: Extract `Xivig-Text-Editor-2.0.4-mac.zip` (or `.dmg`) and move `Xivig Text Editor.app` to your `/Applications` folder. On first launch, right-click and select **Open** or run `xattr -cr "/Applications/Xivig Text Editor.app"`.
+- **Windows**: Run `XivCode.exe` or launch from the Start Menu / Desktop shortcut.
+- **Linux**: Execute the `.AppImage` (ensure executable permission: `chmod +x XivCode-*.AppImage`) or install the `.deb` package (`sudo dpkg -i xivcode_*.deb`).
+- **macOS**: Extract `XivCode-2.0.6-mac.zip` (or `.dmg`) and move `XivCode.app` to your `/Applications` folder. On first launch, right-click and select **Open** or run `xattr -cr "/Applications/XivCode.app"`.
 
 ### First-Run Overview
-When you open Xivig Text Editor for the first time, you will be greeted by the **Welcome** screen.
+When you open XivCode for the first time, you will be greeted by the **Welcome** screen.
 - **Left Activity Bar**: Quick access to Explorer, Search & Replace, Git, Extensions, and Settings.
 - **Top Menubar**: Standard desktop menus (File, Edit, Selection, View, Tools, Help).
 - **Editor Area**: Tab bar supporting multiple tabs, split panes, and minimap.
@@ -52,7 +52,7 @@ When you open Xivig Text Editor for the first time, you will be greeted by the *
 
 ### Opening Files and Folders
 - **Open File**: Press `Ctrl+O` or select `File -> Open File...`.
-- **Open Folder / Workspace**: Press `Ctrl+K Ctrl+O` or select `File -> Open Folder...`. Xivig immediately indexes the directory tree in the **Explorer** sidebar.
+- **Open Folder / Workspace**: Press `Ctrl+K Ctrl+O` or select `File -> Open Folder...`. XivCode immediately indexes the directory tree in the **Explorer** sidebar.
 - **Quick Open (`Ctrl+P`)**: Search files across the entire workspace by typing any part of the path or filename.
 
 ### Context Menu Operations
@@ -76,7 +76,7 @@ Right-click on any file or folder in the Explorer sidebar or directly inside the
 
 ## 3. Multi-Cursor & Advanced Editing
 
-Xivig Text Editor incorporates Sublime Text's multi-cursor editing model.
+XivCode incorporates Sublime Text's multi-cursor editing model.
 
 ### Multi-Cursor Selection Shortcuts
 | Shortcut | Action | Description |
@@ -106,7 +106,7 @@ Xivig Text Editor incorporates Sublime Text's multi-cursor editing model.
 ## 4. Code Formatting & Block Comments
 
 ### Formatting Code (`Ctrl+Alt+B`)
-Xivig includes an integrated code beautifier powered by `js-beautify`:
+XivCode includes an integrated code beautifier powered by `js-beautify`:
 - **Format Whole File**: Press `Ctrl+Alt+B` with no selection, or right-click and choose **Format Document**.
 - **Format Selected Code**: Highlight any code snippet and press `Ctrl+Alt+B` to reformat only the highlighted region.
 - Supported languages: **HTML, CSS, SCSS, LESS, JavaScript, TypeScript, JSX, TSX, JSON, Vue, PHP**.
@@ -157,7 +157,7 @@ Type any Emmet abbreviation and press **`Tab`** to expand it:
 ## 6. Color Picker & Design Tools
 
 ### Interactive Color Swatches
-In any CSS, SCSS, LESS, or HTML file, Xivig renders inline color preview swatches next to hex, rgb, rgba, hsl, and named CSS colors.
+In any CSS, SCSS, LESS, or HTML file, XivCode renders inline color preview swatches next to hex, rgb, rgba, hsl, and named CSS colors.
 - **Hover Zoom**: Hovering over a swatch scales it smoothly for close inspection.
 - **Quick Edit Color Picker (`Ctrl+Alt+C`)**:
   1. Position your cursor on or select any color code (e.g., `#6c8cff`).
@@ -170,7 +170,7 @@ In any CSS, SCSS, LESS, or HTML file, Xivig renders inline color preview swatche
 ## 7. Live Server & Real-Time Preview
 
 ### Built-in Live Server
-Xivig features a zero-dependency local HTTP development server with live reload:
+XivCode features a zero-dependency local HTTP development server with live reload:
 - Click **Go Live** on the bottom status bar or press `View -> Live Server: Toggle (Go Live)`.
 - The server binds to `http://localhost:5500` (or the next available port).
 - Any saved file triggers automatic browser hot-reload.
@@ -275,7 +275,7 @@ Xivig 2.0 includes built-in syntax-aware Rainbow Brackets and Indentation Guides
   9. **Night Owl**: Midnight navy (`#011627`) tuned for low-light coding and accessibility.
   10. **Polar Light**: Crisp daylight white (`#ffffff`) with cool slate text and sky-blue borders.
 * **Additional Built-in Themes**:
-  * **Xivig Dark (Default)**: Clean, low-distraction dark theme.
+  * **XivCode Dark (Default)**: Clean, low-distraction dark theme.
   * **SynthWave '84**: 80s retro neon aesthetic.
   * **GitHub Dark**: Official GitHub dark mode styling.
   * **Solarized Light**: Clean, low-contrast daylight theme.
@@ -289,20 +289,20 @@ Xivig 2.0 includes built-in syntax-aware Rainbow Brackets and Indentation Guides
 
 ## 14. Seamless In-Place Auto-Updater
 
-Xivig features a VS Code-style auto-update workflow:
-* **Background Check & Download**: Xivig checks for updates on startup or when manually invoked. When an update is detected, it downloads silently in the background.
+XivCode features a VS Code-style auto-update workflow:
+* **Background Check & Download**: XivCode checks for updates on startup or when manually invoked. When an update is detected, it downloads silently in the background.
 * **Update Notifications**:
-  * **Top Banner**: Displays download progress (`0% - 100%`) and transitions to a "Restart Xivig to Update" banner upon completion.
+  * **Top Banner**: Displays download progress (`0% - 100%`) and transitions to a "Restart XivCode to Update" banner upon completion.
   * **Activity Bar Badge**: A green badge dot appears on the Settings gear button when an update is downloaded and ready.
   * **Status Bar Indicator**: An interactive `[⟳ Restart to Update]` indicator appears in the status bar.
   * **Command Palette**: Run `Help: Restart to Update (Apply Downloaded Update)` anytime.
-* **In-Place Application**: Clicking restart silently applies the update (using Windows NSIS `/S --force-run`) and immediately relaunches Xivig into the latest version without showing an installation wizard.
+* **In-Place Application**: Clicking restart silently applies the update (using Windows NSIS `/S --force-run`) and immediately relaunches XivCode into the latest version without showing an installation wizard.
 
 ---
 
 ## 15. Language Intelligence (LSP)
 
-Xivig includes a full Language Server Protocol (LSP) client over JSON-RPC 2.0:
+XivCode includes a full Language Server Protocol (LSP) client over JSON-RPC 2.0:
 - **Real-Time Diagnostics**: Inline error/warning squiggles with instant sync to the Problems bottom drawer (`Ctrl+J`). Click any problem entry to jump directly to the faulty line and column.
 - **Hover Documentation**: Hover over functions, variables, types, or classes to inspect type signatures and markdown docstrings.
 - **Go to Definition (`F12`)**: Instantly jump to the origin definition of any symbol across workspace files.
@@ -316,7 +316,7 @@ Xivig includes a full Language Server Protocol (LSP) client over JSON-RPC 2.0:
 
 ## 16. Interactive Debugger (DAP)
 
-Xivig provides full Debug Adapter Protocol (DAP) client capabilities:
+XivCode provides full Debug Adapter Protocol (DAP) client capabilities:
 - **Toggle Breakpoints**: Click in the editor gutter or press `F9` on any line. Supports standard breakpoints, conditional breakpoints (`x > 5`), and logpoints.
 - **Execution Controls**:
   - **Start / Continue (`F5`)**: Launch or resume program execution.
@@ -334,7 +334,7 @@ Xivig provides full Debug Adapter Protocol (DAP) client capabilities:
 ## 17. Vim Mode & Developer Productivity Suite
 
 ### Vim Modal Editing
-Xivig includes native Vim modal editing:
+XivCode includes native Vim modal editing:
 - **Modes**: Toggle seamlessly between **Normal**, **Insert** (`i`, `a`, `o`, `I`, `A`, `O`), **Visual** (`v`), and **Visual Line** (`V`) modes.
 - **Motions**: Standard `h`, `j`, `k`, `l`, word jumps `w`, `b`, `e`, line boundaries `0`, `$`, `^`, document boundaries `gg`, `G`, and character find `f`, `F`, `t`, `T`.
 - **Text Objects**: `iw` (inner word), `aw` (a word), `i"` (inside quotes), `i(` (inside parentheses), `i{` (inside curly braces).
@@ -370,11 +370,11 @@ Open the AI Assistant sidebar panel:
 ### Q: How do I change the indentation from 2 spaces to 4 spaces?
 **A**: Open Settings (`Ctrl+,`), navigate to the **Editor** tab, and under **Tab Size**, click **4 Spaces**.
 
-### Q: How do I update Xivig to the latest version?
-**A**: When an update is ready, simply click **Restart to Update** on the status bar, activity bar gear icon, or notification banner. Xivig will restart into the updated version in-place.
+### Q: How do I update XivCode to the latest version?
+**A**: When an update is ready, simply click **Restart to Update** on the status bar, activity bar gear icon, or notification banner. XivCode will restart into the updated version in-place.
 
 ### Q: My Live Server port 5500 is in use. How does it handle conflicts?
-**A**: The Xivig Live Server automatically detects occupied ports and seamlessly shifts to the next available port (e.g. 5501, 5502) without interruption.
+**A**: The XivCode Live Server automatically detects occupied ports and seamlessly shifts to the next available port (e.g. 5501, 5502) without interruption.
 
 ### Q: How do I reset zoom?
 **A**: Press `Ctrl+0` to restore standard 100% zoom. Use `Ctrl+=` to zoom in and `Ctrl+-` to zoom out.
@@ -383,5 +383,5 @@ Open the AI Assistant sidebar panel:
 
 *See also: [README](../README.md) · [Changelog](../CHANGELOG.md) · [Release Notes](../release-notes.md) · [Security Policy](../SECURITY.md)*
 
-*Xivig Text Editor — Fast, Lightweight, and Keyboard-First.*  
-*Copyright © 2026 Xivig. All rights reserved.*
+*XivCode — Fast, Lightweight, and Keyboard-First.*  
+*Copyright © 2026 XivCode. All rights reserved.*

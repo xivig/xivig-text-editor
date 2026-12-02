@@ -220,7 +220,7 @@ async function createWindow() {
     : path.join(RENDERER_DIST, 'logo.png');
 
   const currentWin = new BrowserWindow({
-    title: 'Xivig Editor',
+    title: 'XivCode',
     icon: iconPath,
     width: 1280,
     height: 840,
@@ -631,7 +631,7 @@ ipcMain.handle('dialog:saveWorkspaceDialog', async (event, { defaultName, conten
   const result = await dialog.showSaveDialog(targetWin, {
     defaultPath: defaultName || 'untitled.xivig-workspace',
     filters: [
-      { name: 'Xivig Workspace (*.xivig-workspace)', extensions: ['xivig-workspace'] },
+      { name: 'XivCode Workspace (*.xivig-workspace)', extensions: ['xivig-workspace'] },
       { name: 'VS Code Workspace (*.code-workspace)', extensions: ['code-workspace'] },
       { name: 'All Files', extensions: ['*'] },
     ],
@@ -1117,8 +1117,8 @@ ipcMain.handle('updater:check', async (event) => {
   if (!validateIpcSender(event)) {
     return {
       updateAvailable: false,
-      currentVersion: app.getVersion() || '2.0.5',
-      latestVersion: app.getVersion() || '2.0.5',
+      currentVersion: app.getVersion() || '2.0.6',
+      latestVersion: app.getVersion() || '2.0.6',
       error: 'Unauthorized IPC invocation',
     };
   }
@@ -1155,8 +1155,8 @@ ipcMain.handle('updater:openRelease', async (event, releaseUrl?: string) => {
 ipcMain.handle('app:info', async (event) => {
   if (!validateIpcSender(event)) return null;
   return {
-    name: app.getName() || 'Xivig Text Editor',
-    version: app.getVersion() || '2.0.5',
+    name: app.getName() || 'XivCode',
+    version: app.getVersion() || '2.0.6',
     electron: process.versions.electron,
     node: process.versions.node,
     chrome: process.versions.chrome,

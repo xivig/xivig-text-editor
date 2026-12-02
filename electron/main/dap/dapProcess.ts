@@ -70,7 +70,7 @@ export class DapProcess extends EventEmitter {
       // Send initialize request
       await this.sendRequest('initialize', {
         clientID: 'xivig',
-        clientName: 'Xivig Text Editor',
+        clientName: 'XivCode',
         adapterID: type,
         linesStartAt1: true,
         columnsStartAt1: true,

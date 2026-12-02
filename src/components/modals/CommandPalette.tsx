@@ -432,7 +432,7 @@ export const CommandPalette: React.FC = () => {
     {
       id: 'help:about',
       category: 'Help',
-      title: 'About Xivig Text Editor',
+      title: 'About XivCode',
       action: openAboutModal,
     },
     {

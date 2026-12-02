@@ -348,7 +348,7 @@ export const AiAssistantPanel: React.FC = () => {
                     color: m.role === 'user' ? 'var(--xivig-accent)' : '#35b779',
                   }}
                 >
-                  {m.role === 'user' ? 'You' : 'Xivig Assistant'}
+                  {m.role === 'user' ? 'You' : 'XivCode Assistant'}
                 </span>
                 {m.fileName && (
                   <span style={fileContextBadgeStyle}>

@@ -125,7 +125,7 @@ export const StatusBar: React.FC = () => {
               alignItems: 'center',
               gap: '4px',
             }}
-            title={`Restart Xivig to apply update v${downloadedInfo.version} (Click to Restart)`}
+            title={`Restart XivCode to apply update v${downloadedInfo.version} (Click to Restart)`}
           >
             <RotateCw size={11} className="animate-spin-slow" />
             <span>Restart to Update</span>

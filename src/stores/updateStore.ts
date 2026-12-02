@@ -52,7 +52,7 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
         } else {
           set({
             updateInfo: result,
-            statusMessage: manual ? `You're up to date! Xivig v${result.currentVersion} is the latest version.` : null,
+            statusMessage: manual ? `You're up to date! XivCode v${result.currentVersion} is the latest version.` : null,
           });
         }
         return result;
@@ -60,13 +60,13 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
         // Fallback for mock/browser testing
         const fallbackResult: UpdateCheckResult = {
           updateAvailable: false,
-          currentVersion: '2.0.5',
-          latestVersion: '2.0.5',
+          currentVersion: '2.0.6',
+          latestVersion: '2.0.6',
         };
         set({
           isChecking: false,
           updateInfo: fallbackResult,
-          statusMessage: manual ? `You're up to date! Xivig v2.0.5 is the latest version.` : null,
+          statusMessage: manual ? `You're up to date! XivCode v2.0.6 is the latest version.` : null,
         });
         return fallbackResult;
       }
@@ -102,10 +102,10 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
             isDownloading: false,
             downloadProgress: null,
             downloadedInfo: {
-              version: '2.0.5',
+              version: '2.0.6',
               filePath: 'mock-update.exe',
-              assetName: 'Xivig.Text.Editor.Setup.2.0.5.exe',
-              releaseName: 'Xivig v2.0.5',
+              assetName: 'XivCode.Setup.2.0.6.exe',
+              releaseName: 'XivCode v2.0.6',
             },
             isBannerDismissed: false,
           });

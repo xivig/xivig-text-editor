@@ -1,14 +1,14 @@
-# About Xivig Text Editor ⚡
+# About XivCode ⚡
 
-> **XIVIG TEXT EDITOR 2.0**  
+> **XivCode 2.0**  
 > **The Ultimate Developer Workspace**  
 > *A fast, extensible, cross-platform desktop code editor built for professional developers.*
 
 ---
 
 ### Application Information
-- **Application Name**: Xivig Text Editor
-- **Release Version**: Release 2.0.4 (Build 2.0.4)
+- **Application Name**: XivCode
+- **Release Version**: Release 2.0.6 (Build 2.0.6)
 - **Tagline**: The Ultimate Developer Workspace
 - **Release Credits**: **Bandhu**
 - **Documentation & Source**: [https://github.com/xivig/xivig-text-editor](https://github.com/xivig/xivig-text-editor)
@@ -27,7 +27,7 @@
 ---
 
 ### Definition of Done
-Every feature in Xivig Text Editor satisfies:
+Every feature in XivCode satisfies:
 - **Functional implementation**: End-to-end verified logic with no mocked regressions.
 - **Settings and customization**: User-configurable via Settings UI or JSON preferences where appropriate.
 - **Keyboard shortcuts**: Direct, conflict-free hotkey bindings for fast invocation.
@@ -39,12 +39,12 @@ Every feature in Xivig Text Editor satisfies:
 ---
 
 ### Legal & Copyright
-**Copyright © 2026 Xivig. All rights reserved.**
+**Copyright © 2026 XivCode. All rights reserved.**
 
 ---
 
 ### Third-Party Libraries & Attributions
-Xivig Text Editor is built with gratitude upon top open-source technologies:
+XivCode is built with gratitude upon top open-source technologies:
 - **CodeMirror 6** (MIT) — Next-generation extensible code editor core
 - **Electron 45** (MIT) — Native desktop cross-platform runtime
 - **React 18** (MIT) — Declarative UI component hierarchy

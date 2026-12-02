@@ -1,6 +1,6 @@
-# Xivig Extension System Architecture & Security Design
+# XivCode Extension System Architecture & Security Design
 
-This document details the architectural specification, sandboxing model, manifest schema, and security boundaries for the Xivig Text Editor Extension System.
+This document details the architectural specification, sandboxing model, manifest schema, and security boundaries for the XivCode Extension System.
 
 ---
 
@@ -116,7 +116,7 @@ Atomic Directory Move into ~/.xivig/extensions/<id>-<version>
 ```
 
 1. **Package Format**: Gzip-compressed tar archive containing `xivig-extension.json`, extension bundle, and assets.
-2. **Cryptographic Signatures**: The registry signs all published hashes using Ed25519. The editor verifies package signatures against the Xivig Public Root Key.
+2. **Cryptographic Signatures**: The registry signs all published hashes using Ed25519. The editor verifies package signatures against the XivCode Public Root Key.
 3. **Symlink and Path Traversal Defense**: The tarball unpacker strictly rejects absolute paths or parent path segments (`../`) to prevent extraction directory escapes.
 
 ---

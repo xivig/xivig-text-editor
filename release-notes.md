@@ -1,10 +1,22 @@
-# XIVIG TEXT EDITOR 2.0 — The Ultimate Developer Workspace ⚡
+# XivCode 2.0 — The Ultimate Developer Workspace ⚡
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XIVIG TEXT EDITOR v2.0.5**!
+We are thrilled to announce **XivCode v2.0.6**!
 
-## 🚀 What's New in v2.0.5
+## 🚀 What's New in v2.0.6
+
+### ✨ Rebrand to XivCode
+- **Unified Identity**: Renamed the editor across the desktop window titlebar, Welcome view, About modal, Update notifications, Settings, NSIS installer shortcuts, Windows Explorer `"Open with XivCode"` context menu, and release artifacts (`XivCode.Setup.2.0.6.exe`, `XivCode.2.0.6.exe`, `XivCode-2.0.6.dmg`, `XivCode-2.0.6.AppImage`, `xivcode_2.0.6_amd64.deb`).
+- **Seamless Upgrade Path**: The NSIS installer automatically removes legacy `"Open with Xivig Text Editor"` context-menu entries while preserving user settings, extensions, and in-place auto-updater compatibility.
+- **Documentation Updated**: Refreshed `README.md`, `ABOUT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `docs/HOW_TO.md`, `docs/AUTO_UPDATER.md`, and `docs/EXTENSION_SYSTEM_DESIGN.md` for **XivCode 2.0.6**.
+
+### 🔐 Azure Trusted Signing Release Integration
+- **SmartScreen-Ready CI Pipeline**: Added Azure Trusted Signing (`azureSignOptions`), optional OIDC (`azure/login@v2`), `TrustedSigning` PowerShell module pre-installation, and `Get-AuthenticodeSignature` verification to `.github/workflows/release.yml`, with step-by-step setup documentation in `docs/CODE_SIGNING.md`.
+
+---
+
+## 🚀 Improvements in v2.0.5
 
 ### 🎨 10 Fully Functional Featured Themes
 - **Comprehensive Theme Suite**: 10 officially tuned themes with dedicated workbench CSS variables and CodeMirror 6 syntax highlight engines (`EditorView.theme` and `HighlightStyle`):

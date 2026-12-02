@@ -52,7 +52,7 @@ export interface ThemeColors {
 export const themes: Record<ThemeId, ThemeColors> = {
   'xivig-dark': {
     id: 'xivig-dark',
-    name: 'Xivig Dark (Default)',
+    name: 'XivCode Dark (Default)',
     isDark: true,
     colors: {
       bg: '#17191f',

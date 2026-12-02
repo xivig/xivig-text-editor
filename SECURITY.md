@@ -1,6 +1,6 @@
-# Security Policy — Xivig Text Editor 🛡️
+# Security Policy — XivCode 🛡️
 
-The Xivig development team takes the security of our application and users seriously.
+The XivCode development team takes the security of our application and users seriously.
 
 ---
 
@@ -18,7 +18,7 @@ Only the latest stable release receives active security patches:
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in Xivig Text Editor, please report it responsibly:
+If you discover a security vulnerability in XivCode, please report it responsibly:
 
 1. **Do not disclose the vulnerability publicly** on GitHub Issues, Twitter, or public channels.
 2. Report via **GitHub Private Vulnerability Reporting** at [https://github.com/xivig/xivig-text-editor/security/advisories/new](https://github.com/xivig/xivig-text-editor/security/advisories/new).
@@ -33,7 +33,7 @@ If you discover a security vulnerability in Xivig Text Editor, please report it 
 
 ## Defensive Architecture
 
-Xivig enforces multiple defense-in-depth layers:
+XivCode enforces multiple defense-in-depth layers:
 - **Strict Context Isolation**: Renderer and Node.js execution spaces are strictly separated.
 - **Node Integration Disabled**: `nodeIntegration: false` and `sandbox: true` on all web preferences.
 - **Locked Navigation**: WebContents navigation is strictly constrained; external links open exclusively via system browser (`shell.openExternal`).

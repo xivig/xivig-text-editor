@@ -316,7 +316,7 @@ export const CssHelpersModal: React.FC<Props> = ({ isOpen, onClose, initialTab =
                     animation: `${animationPreset} ${animDuration}s ${animTiming} ${animIteration}`,
                   }}
                 >
-                  Xivig
+                  XivCode
                 </div>
               </div>
             )}

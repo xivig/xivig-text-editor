@@ -268,7 +268,7 @@ export const ExtensionsView: React.FC = () => {
         {showBanner && showArchDetails && (
           <div style={archDetailsContainerStyle}>
             <p style={{ margin: 0, fontSize: '11px', color: 'var(--xivig-text-muted)', lineHeight: '1.45' }}>
-              Packaged extensions operate in a permission-controlled, sandboxed extension host with zero direct main-process execution. Built-in themes apply instantly through the Xivig theme engine. Architecture design documented in <code style={{ color: '#818cf8', fontSize: '10.5px', background: 'rgba(129, 140, 248, 0.1)', padding: '2px 5px', borderRadius: '3px' }}>docs/EXTENSION_SYSTEM_DESIGN.md</code>.
+              Packaged extensions operate in a permission-controlled, sandboxed extension host with zero direct main-process execution. Built-in themes apply instantly through the XivCode theme engine. Architecture design documented in <code style={{ color: '#818cf8', fontSize: '10.5px', background: 'rgba(129, 140, 248, 0.1)', padding: '2px 5px', borderRadius: '3px' }}>docs/EXTENSION_SYSTEM_DESIGN.md</code>.
             </p>
           </div>
         )}
@@ -688,7 +688,7 @@ export const ExtensionsView: React.FC = () => {
                       </span>
                     </div>
                     <p style={{ margin: 0, fontSize: '12px', color: 'var(--xivig-text-muted)', lineHeight: '1.5' }}>
-                      This package adheres to Xivig's safe execution boundary. Scripts and hooks run in an isolated worker host with strictly mediated IPC commands.
+                      This package adheres to XivCode's safe execution boundary. Scripts and hooks run in an isolated worker host with strictly mediated IPC commands.
                     </p>
                   </div>
 

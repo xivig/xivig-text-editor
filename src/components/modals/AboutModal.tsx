@@ -35,7 +35,7 @@ export const AboutModal: React.FC = () => {
 
   if (!isOpen) return null;
 
-  const currentVersion = appInfo?.version || pkg.version || '2.0.5';
+  const currentVersion = appInfo?.version || pkg.version || '2.0.6';
   const releaseMajorMinor = currentVersion.includes('.')
     ? currentVersion.split('.').slice(0, 2).join('.')
     : currentVersion;
@@ -125,7 +125,7 @@ export const AboutModal: React.FC = () => {
           <div style={{ flexShrink: 0, marginTop: '2px' }}>
             <img
               src={logoUrl}
-              alt="Xivig Text Editor Logo"
+              alt="XivCode Logo"
               width="76"
               height="76"
               style={{
@@ -149,7 +149,7 @@ export const AboutModal: React.FC = () => {
                   marginBottom: '6px',
                 }}
               >
-                Xivig Text Editor
+                XivCode
               </div>
               <div style={{ fontSize: '12px', color: '#9ca3af', lineHeight: 1.5 }}>
                 Release {releaseMajorMinor} (v{currentVersion})
@@ -183,7 +183,7 @@ export const AboutModal: React.FC = () => {
 
             {/* Copyright */}
             <div style={{ fontSize: '12px', color: '#9ca3af', lineHeight: 1.5 }}>
-              Copyright 2026 - Xivig. All rights reserved.
+              Copyright 2026 - XivCode. All rights reserved.
             </div>
 
             {/* Third Party Libraries */}

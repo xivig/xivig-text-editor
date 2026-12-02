@@ -19,7 +19,7 @@ interface DevToolboxState {
 }
 
 export const useDevToolboxStore = create<DevToolboxState>((set, get) => ({
-  scratchText: '// Xivig Scratch Buffer\n// Use this for temporary snippets, quick notes, and scratchpad calculations.\n',
+  scratchText: '// XivCode Scratch Buffer\n// Use this for temporary snippets, quick notes, and scratchpad calculations.\n',
   clipboardHistory: [],
   isClipboardHistoryEnabled: true,
 

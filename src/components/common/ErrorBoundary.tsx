@@ -59,7 +59,7 @@ export class ErrorBoundary extends Component<Props, State> {
             }}
           >
             <h2 style={{ margin: '0 0 12px 0', color: '#ef6464', fontSize: '18px' }}>
-              Something went wrong loading Xivig Editor
+              Something went wrong loading XivCode
             </h2>
             <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: '#9299a8' }}>
               {this.state.error?.message || 'An unexpected rendering error occurred.'}

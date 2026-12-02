@@ -1,9 +1,9 @@
 {
   "name": "xivig-text-editor",
-  "version": "2.0.5",
-  "productName": "Xivig Text Editor",
+  "version": "2.0.6",
+  "productName": "XivCode",
   "private": true,
-  "description": "⚡ XIVIG TEXT EDITOR 2.0 - The Ultimate Developer Workspace. Ultra-fast, keyboard-first desktop code editor built for professional developers.",
+  "description": "⚡ XivCode 2.0 - The Ultimate Developer Workspace. Ultra-fast, keyboard-first desktop code editor built for professional developers.",
   "author": {
     "name": "Bandhu",
     "email": "dev@xivig.com"
@@ -32,7 +32,7 @@
   },
   "build": {
     "appId": "com.xivig.texteditor",
-    "productName": "Xivig Text Editor",
+    "productName": "XivCode",
     "npmRebuild": false,
     "asarUnpack": [
       "**/node_modules/node-pty/**"
@@ -75,7 +75,7 @@
       "differentialPackage": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Xivig Text Editor",
+      "shortcutName": "XivCode",
       "include": "build/installer.nsh"
     },
     "fileAssociations": [
@@ -114,16 +114,16 @@
           "ps1"
         ],
         "name": "Source File",
-        "description": "Code and text file editable with Xivig Text Editor",
+        "description": "Code and text file editable with XivCode",
         "role": "Editor"
       }
     ],
     "linux": {
       "maintainer": "Bandhu <dev@xivig.com>",
-      "executableName": "xivig-text-editor",
+      "executableName": "xivcode",
       "category": "Development",
       "icon": "public/logo.png",
-      "artifactName": "Xivig-Text-Editor-${version}-linux-${arch}.${ext}",
+      "artifactName": "XivCode-${version}-linux-${arch}.${ext}",
       "target": [
         {
           "target": "AppImage",
@@ -152,18 +152,18 @@
       ]
     },
     "appImage": {
-      "artifactName": "Xivig-Text-Editor-${version}.${ext}"
+      "artifactName": "XivCode-${version}.${ext}"
     },
     "deb": {
-      "artifactName": "${name}_${version}_${arch}.${ext}"
+      "artifactName": "xivcode_${version}_${arch}.${ext}"
     },
     "dmg": {
-      "artifactName": "Xivig-Text-Editor-${version}.${ext}"
+      "artifactName": "XivCode-${version}.${ext}"
     },
     "mac": {
       "category": "public.app-category.developer-tools",
       "icon": "public/logo.png",
-      "artifactName": "Xivig-Text-Editor-${version}-mac.${ext}",
+      "artifactName": "XivCode-${version}-mac.${ext}",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",

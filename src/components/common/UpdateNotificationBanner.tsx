@@ -41,7 +41,7 @@ export const UpdateNotificationBanner: React.FC<UpdateBannerProps> = ({ manualCh
       <div style={bannerContainerStyle} role="status">
         <div style={bannerContentStyle}>
           <RefreshCw size={13} className="animate-spin" style={{ color: 'var(--xivig-accent)', marginRight: '8px' }} />
-          <span style={{ fontSize: '12px', color: 'var(--xivig-text)' }}>Checking for Xivig updates...</span>
+          <span style={{ fontSize: '12px', color: 'var(--xivig-text)' }}>Checking for XivCode updates...</span>
         </div>
       </div>
     );
@@ -88,7 +88,7 @@ export const UpdateNotificationBanner: React.FC<UpdateBannerProps> = ({ manualCh
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
             <CheckCircle size={15} style={{ color: '#35b779', flexShrink: 0 }} />
             <span style={{ fontSize: '12px', color: 'var(--xivig-text)' }}>
-              <strong>Update Ready:</strong> Xivig <strong>v{downloadedInfo.version}</strong> has been downloaded. Restart the IDE to update seamlessly without manual installation.
+              <strong>Update Ready:</strong> XivCode <strong>v{downloadedInfo.version}</strong> has been downloaded. Restart the IDE to update seamlessly without manual installation.
             </span>
           </div>
 
@@ -97,10 +97,10 @@ export const UpdateNotificationBanner: React.FC<UpdateBannerProps> = ({ manualCh
               onClick={() => applyAndRestart()}
               disabled={isApplying}
               style={{ ...actionButtonStyle, backgroundColor: '#35b779' }}
-              title="Restart Xivig and apply update in-place without manual installer prompts"
+              title="Restart XivCode and apply update in-place without manual installer prompts"
             >
               <RotateCw size={12} style={{ marginRight: '5px' }} className={isApplying ? 'animate-spin' : ''} />
-              <span>{isApplying ? 'Restarting IDE...' : 'Restart Xivig to Update'}</span>
+              <span>{isApplying ? 'Restarting IDE...' : 'Restart XivCode to Update'}</span>
             </button>
             <button
               onClick={() => setBannerDismissed(true)}
@@ -124,7 +124,7 @@ export const UpdateNotificationBanner: React.FC<UpdateBannerProps> = ({ manualCh
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
             <ArrowUpCircle size={15} style={{ color: 'var(--xivig-accent)', flexShrink: 0 }} />
             <span style={{ fontSize: '12px', color: 'var(--xivig-text)' }}>
-              <strong>Update Available:</strong> Xivig <strong>v{updateInfo.latestVersion}</strong> is available (Current: v{updateInfo.currentVersion}).
+              <strong>Update Available:</strong> XivCode <strong>v{updateInfo.latestVersion}</strong> is available (Current: v{updateInfo.currentVersion}).
             </span>
             {isDownloading && downloadProgress && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>

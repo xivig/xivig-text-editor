@@ -1,16 +1,16 @@
-# Xivig Text Editor — In-Place Seamless Auto-Updater 🔄
+# XivCode — In-Place Seamless Auto-Updater 🔄
 
-This document details the architecture, IPC event pipeline, user experience, and silent in-place installation workflow for **Xivig Text Editor 2.0.5**.
+This document details the architecture, IPC event pipeline, user experience, and silent in-place installation workflow for **XivCode 2.0.6**.
 
 ---
 
 ## 1. Overview & Design Philosophy
 
-The auto-update system in Xivig is modeled directly after **Visual Studio Code**'s seamless update experience:
+The auto-update system in XivCode is modeled directly after **Visual Studio Code**'s seamless update experience:
 
 * **Zero Wizard Interruptions**: No manual installer wizards, no Next-Next-Finish dialogs, and no manual downloads from browser windows.
 * **Silent Background Retrieval**: Updates are detected and downloaded asynchronously in the background without degrading editor responsiveness.
-* **In-Place Application on Restart**: Once downloaded and verified, the update is applied immediately upon restarting Xivig—either via a single click on the update notifications or naturally on the next application launch.
+* **In-Place Application on Restart**: Once downloaded and verified, the update is applied immediately upon restarting XivCode—either via a single click on the update notifications or naturally on the next application launch.
 * **Multi-Surface Status Awareness**: Clear, synchronized status indicators across the top notification banner, Activity Bar Settings gear icon, Status Bar, and Command Palette.
 
 ---
@@ -19,7 +19,7 @@ The auto-update system in Xivig is modeled directly after **Visual Studio Code**
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ 🔄 Xivig Update Ready: Version 2.0.5 is ready. [ ⟳ Restart Xivig to Update ] │
+│ 🔄 XivCode Update Ready: Version 2.0.6 is ready. [ ⟳ Restart XivCode to Update ] │
 ├──────┬──────────────────────────────────────────────────────────────┬───────┤
 │ 📁   │                                                              │       │
 │ 🔍   │  Code Editor                                                 │       │
@@ -35,11 +35,11 @@ The auto-update system in Xivig is modeled directly after **Visual Studio Code**
 
 ### 1. Top Notification Banner
 * Displays version notes, release tags, and current download progress (`0% - 100%`).
-* Transitions from "Downloading update..." to **"Restart Xivig to Update"** with an instant action button and dismiss toggle.
+* Transitions from "Downloading update..." to **"Restart XivCode to Update"** with an instant action button and dismiss toggle.
 
 ### 2. Activity Bar Settings Gear Badge
 * Displays an indicator dot (`#35b779`) over the Settings gear button when an update is downloaded.
-* Hovering reveals: `"Update Ready: Restart Xivig to apply update"`.
+* Hovering reveals: `"Update Ready: Restart XivCode to apply update"`.
 * Dedicated `[⟳]` action button appears above the gear icon for one-click restart.
 
 ### 3. Status Bar Action

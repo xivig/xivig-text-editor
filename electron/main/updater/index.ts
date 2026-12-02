@@ -212,7 +212,7 @@ function downloadFile(
       rawUrl,
       {
         headers: {
-          'User-Agent': `Xivig-Update-Downloader/${app.getVersion() || '2.0.5'}`,
+          'User-Agent': `XivCode-Update-Downloader/${app.getVersion() || '2.0.6'}`,
           Accept: 'application/octet-stream',
         },
       },
@@ -308,14 +308,14 @@ function downloadFile(
  * Queries GitHub Releases API for the latest release tag and metadata.
  */
 export async function checkGitHubRelease(): Promise<UpdateCheckResult> {
-  const currentVersion = app.getVersion() || '2.0.5';
+  const currentVersion = app.getVersion() || '2.0.6';
 
   return new Promise((resolve) => {
     const options = {
       hostname: 'api.github.com',
       path: '/repos/xivig/xivig-text-editor/releases/latest',
       headers: {
-        'User-Agent': `Xivig-Update-Checker/${currentVersion}`,
+        'User-Agent': `XivCode-Update-Checker/${currentVersion}`,
         Accept: 'application/vnd.github.v3+json',
       },
       timeout: 10000,
@@ -368,7 +368,7 @@ export async function checkGitHubRelease(): Promise<UpdateCheckResult> {
             updateAvailable,
             currentVersion,
             latestVersion: latestVersion || currentVersion,
-            releaseName: json.name || `Xivig v${latestVersion}`,
+            releaseName: json.name || `XivCode v${latestVersion}`,
             releaseNotes: json.body || '',
             publishedAt: json.published_at,
             downloadUrl: assetInfo.downloadUrl,

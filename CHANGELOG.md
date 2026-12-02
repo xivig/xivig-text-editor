@@ -1,9 +1,30 @@
 # Changelog
 
-All notable changes to the **Xivig Text Editor** project will be documented in this file.
+All notable changes to **XivCode** (formerly *Xivig Text Editor*) will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [2.0.6] - 2026-12-02 — *Release 2.0.6: Rebrand to XivCode & Azure Trusted Signing CI Pipeline*
+
+### ✨ Rebranding to XivCode
+* **Product & UI Rebrand**: Renamed application display name, window titlebar, Welcome view, About modal, license & update dialogs, Command Palette, NSIS shortcuts, Windows Explorer context menu (`Open with XivCode`), and build artifact names (`XivCode.Setup.2.0.6.exe`, `XivCode.2.0.6.exe`, `XivCode-2.0.6.dmg`, `XivCode-2.0.6.AppImage`, `xivcode_2.0.6_amd64.deb`) to **XivCode**.
+* **Backward Compatibility**: Automatically cleans up legacy `Open with Xivig Text Editor` Explorer context menu keys during NSIS install/uninstall while preserving existing user data and update channels.
+* **Documentation Overhaul**: Updated `README.md`, `ABOUT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/HOW_TO.md`, `docs/AUTO_UPDATER.md`, and `docs/EXTENSION_SYSTEM_DESIGN.md` for **XivCode 2.0.6**.
+
+### 🔐 Trusted Windows Code Signing Pipeline
+* **Azure Trusted Signing**: Wired native `electron-builder` `azureSignOptions` signing, OIDC / Client Secret authentication, and `Get-AuthenticodeSignature` verification into `.github/workflows/release.yml` with setup documentation in `docs/CODE_SIGNING.md`.
+
+---
+
+## [2.0.5] - 2026-11-29 — *Release 2.0.5: 10 Fully Functional Featured Themes & Tools Theme Submenu*
+
+### 🎨 Themes & Menubar
+* **10 Featured Themes**: Full workbench CSS variables and CodeMirror 6 highlight engines for Dracula (Official), Tokyo Night, Cyberpunk 2077, One Dark Pro, Monokai Pro, Nord Frost, Gruvbox Dark, Catppuccin Mocha, Night Owl, and Polar Light.
+* **Interactive 2-Row Theme Pills Bar**: Added `ThemePillsBar` component in Settings and Welcome screen.
+* **Tools → Theme Selection Submenu**: Added flyout submenu with live color swatches and active theme checkmarks in `Menubar`.
 
 ---
 

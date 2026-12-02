@@ -108,8 +108,8 @@ export class LspProcess {
         workspaceFolders: rootUri ? [{ uri: rootUri, name: 'Workspace' }] : null,
         capabilities: this.getClientCapabilities(),
         clientInfo: {
-          name: 'Xivig Text Editor',
-          version: '2.0.0',
+          name: 'XivCode',
+          version: '2.0.6',
         },
         initializationOptions: {},
       }, 12000);

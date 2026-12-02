@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   build:
@@ -52,14 +53,98 @@ jobs:
       - name: Build Web & Electron Distribution
         run: npm run build
 
+      - name: Configure Windows Code Signing
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $hasTenantAndClient = -not [string]::IsNullOrWhiteSpace($env:AZURE_TENANT_ID) -and -not [string]::IsNullOrWhiteSpace($env:AZURE_CLIENT_ID)
+          $hasAuth = -not [string]::IsNullOrWhiteSpace($env:AZURE_CLIENT_SECRET) -or -not [string]::IsNullOrWhiteSpace($env:AZURE_SUBSCRIPTION_ID)
+          $hasAzureProfile = -not [string]::IsNullOrWhiteSpace($env:AZURE_CODESIGN_ENDPOINT) -and -not [string]::IsNullOrWhiteSpace($env:AZURE_CODESIGN_ACCOUNT) -and -not [string]::IsNullOrWhiteSpace($env:AZURE_CODESIGN_PROFILE) -and -not [string]::IsNullOrWhiteSpace($env:AZURE_CODESIGN_PUBLISHER)
+
+          if ($hasTenantAndClient -and $hasAuth -and $hasAzureProfile) {
+            "AZURE_SIGNING_ENABLED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            if ([string]::IsNullOrWhiteSpace($env:AZURE_CLIENT_SECRET)) {
+              "AZURE_OIDC_ENABLED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            }
+            Write-Host "Azure Trusted Signing enabled. Pre-installing TrustedSigning module..."
+            try {
+              Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null
+            } catch {
+              Write-Host "NuGet provider setup note: $($_.Exception.Message)"
+            }
+            Install-Module -Name TrustedSigning -MinimumVersion 0.5.0 -Force -Repository PSGallery -Scope CurrentUser
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:WIN_CSC_LINK) -or -not [string]::IsNullOrWhiteSpace($env:CSC_LINK)) {
+            "PFX_SIGNING_ENABLED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            Write-Host "PFX code-signing certificate configured via WIN_CSC_LINK / CSC_LINK."
+          } else {
+            Write-Host "::notice::No Windows code-signing secrets configured (Azure Trusted Signing or WIN_CSC_LINK). Windows binaries will be built unsigned. See docs/CODE_SIGNING.md."
+          }
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          AZURE_CODESIGN_ENDPOINT: ${{ vars.AZURE_CODESIGN_ENDPOINT || secrets.AZURE_CODESIGN_ENDPOINT }}
+          AZURE_CODESIGN_ACCOUNT: ${{ vars.AZURE_CODESIGN_ACCOUNT || secrets.AZURE_CODESIGN_ACCOUNT }}
+          AZURE_CODESIGN_PROFILE: ${{ vars.AZURE_CODESIGN_PROFILE || secrets.AZURE_CODESIGN_PROFILE }}
+          AZURE_CODESIGN_PUBLISHER: ${{ vars.AZURE_CODESIGN_PUBLISHER || secrets.AZURE_CODESIGN_PUBLISHER }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+
+      - name: Authenticate to Azure via OIDC
+        if: runner.os == 'Windows' && env.AZURE_OIDC_ENABLED == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
       - name: Package Windows Binaries (NSIS & Portable)
         if: runner.os == 'Windows'
-        run: npx electron-builder --win --publish never
+        shell: pwsh
+        run: |
+          if ($env:AZURE_SIGNING_ENABLED -eq 'true') {
+            npx electron-builder --win --publish never `
+              "-c.win.azureSignOptions.endpoint=$env:AZURE_CODESIGN_ENDPOINT" `
+              "-c.win.azureSignOptions.codeSigningAccountName=$env:AZURE_CODESIGN_ACCOUNT" `
+              "-c.win.azureSignOptions.certificateProfileName=$env:AZURE_CODESIGN_PROFILE" `
+              "-c.win.azureSignOptions.publisherName=$env:AZURE_CODESIGN_PUBLISHER" `
+              "-c.win.azureSignOptions.fileDigest=SHA256" `
+              "-c.win.azureSignOptions.timestampRfc3161=http://timestamp.acs.microsoft.com" `
+              "-c.win.azureSignOptions.timestampDigest=SHA256"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            npx electron-builder --win --publish never
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
         env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_CODESIGN_ENDPOINT: ${{ vars.AZURE_CODESIGN_ENDPOINT || secrets.AZURE_CODESIGN_ENDPOINT }}
+          AZURE_CODESIGN_ACCOUNT: ${{ vars.AZURE_CODESIGN_ACCOUNT || secrets.AZURE_CODESIGN_ACCOUNT }}
+          AZURE_CODESIGN_PROFILE: ${{ vars.AZURE_CODESIGN_PROFILE || secrets.AZURE_CODESIGN_PROFILE }}
+          AZURE_CODESIGN_PUBLISHER: ${{ vars.AZURE_CODESIGN_PUBLISHER || secrets.AZURE_CODESIGN_PUBLISHER }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+
+      - name: Verify Windows Authenticode Signatures
+        if: runner.os == 'Windows' && (env.AZURE_SIGNING_ENABLED == 'true' || env.PFX_SIGNING_ENABLED == 'true')
+        shell: pwsh
+        run: |
+          $exes = Get-ChildItem -Path release -Filter *.exe
+          if (-not $exes) {
+            throw "No .exe binaries found in release/ to verify."
+          }
+          foreach ($exe in $exes) {
+            $sig = Get-AuthenticodeSignature -FilePath $exe.FullName
+            Write-Host "$($exe.Name): Status=$($sig.Status), Subject=$($sig.SignerCertificate.Subject), Timestamper=$($sig.TimeStamperCertificate.Subject)"
+            if ($sig.Status -ne 'Valid') {
+              throw "Authenticode verification failed for $($exe.Name): $($sig.Status) - $($sig.StatusMessage)"
+            }
+          }
 
       - name: Package Linux Binaries (AppImage, DEB, tar.gz, zip)
         if: runner.os == 'Linux'

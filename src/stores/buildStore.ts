@@ -119,7 +119,7 @@ export const useBuildStore = create<BuildState>((set, get) => {
       {
         id: 'init-1',
         type: 'system',
-        text: 'Xivig Build System & Task Runner Initialized.',
+        text: 'XivCode Build System & Task Runner Initialized.',
         timestamp: formatOutputTimestamp(new Date()),
       },
       {

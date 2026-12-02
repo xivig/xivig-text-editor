@@ -1,6 +1,6 @@
-# Contributing to Xivig Text Editor
+# Contributing to XivCode
 
-Thank you for your interest in contributing to **Xivig Text Editor**! We welcome contributions from developers of all skill levels.
+Thank you for your interest in contributing to **XivCode**! We welcome contributions from developers of all skill levels.
 
 ---
 

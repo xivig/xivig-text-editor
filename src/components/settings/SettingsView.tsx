@@ -137,7 +137,7 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     description: 'Defines a default formatter which takes precedence over all other formatter settings. Must be the identifier of an extension contributing a formatter.',
     type: 'select',
     options: [
-      { label: 'js-beautify (Xivig Core)', value: 'js-beautify' },
+      { label: 'js-beautify (XivCode Core)', value: 'js-beautify' },
       { label: 'Prettier Formatter', value: 'prettier' },
       { label: 'None', value: 'none' },
     ],
@@ -293,7 +293,7 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     title: 'Workbench: Startup Editor',
     category: 'Workbench',
     subCategory: 'Startup',
-    description: 'Controls which editor is shown at startup. When enabled, displays the Welcome Page upon launching Xivig Editor.',
+    description: 'Controls which editor is shown at startup. When enabled, displays the Welcome Page upon launching XivCode.',
     type: 'boolean',
     resetKey: 'showWelcomeOnStartup',
     getValue: (s) => s.showWelcomeOnStartup !== false,

@@ -28,7 +28,7 @@ import pkg from '../../../package.json';
 
 export const WelcomeView: React.FC = () => {
   const [viewMode, setViewMode] = useState<'modern' | 'markdown'>('modern');
-  const [appVersion, setAppVersion] = useState(pkg.version || '2.0.5');
+  const [appVersion, setAppVersion] = useState(pkg.version || '2.0.6');
 
   const settings = useSettingsStore((state) => state.settings);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
@@ -170,12 +170,12 @@ export const WelcomeView: React.FC = () => {
         <div style={heroHeaderStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
             <div style={logoWrapperStyle}>
-              <img src={logoUrl} alt="Xivig Logo" style={{ width: '64px', height: '64px', objectFit: 'contain' }} />
+              <img src={logoUrl} alt="XivCode Logo" style={{ width: '64px', height: '64px', objectFit: 'contain' }} />
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <h1 style={{ fontSize: '26px', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.02em', margin: 0 }}>
-                  Xivig Text Editor
+                  XivCode
                 </h1>
                 <span style={versionBadgeStyle}>v{appVersion}</span>
                 <span style={velocityBadgeStyle}>

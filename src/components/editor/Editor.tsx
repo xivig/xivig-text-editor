@@ -743,7 +743,7 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
         <div style={emptyContentStyle}>
           <img
             src={logoUrl}
-            alt="Xivig Logo"
+            alt="XivCode Logo"
             style={{ width: '56px', height: '56px', marginBottom: '16px', objectFit: 'contain' }}
           />
           <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--xivig-text)', marginBottom: '8px' }}>

@@ -61,7 +61,7 @@ export const UpdateCheckModal: React.FC = () => {
           setIsLoading(false);
         })
         .catch((err) => {
-          const fallbackVer = pkg.version || '2.0.5';
+          const fallbackVer = pkg.version || '2.0.6';
           setResult({
             updateAvailable: false,
             currentVersion: fallbackVer,
@@ -72,7 +72,7 @@ export const UpdateCheckModal: React.FC = () => {
         });
     } else {
       setTimeout(() => {
-        const fallbackVer = pkg.version || '2.0.5';
+        const fallbackVer = pkg.version || '2.0.6';
         setResult({
           updateAvailable: false,
           currentVersion: fallbackVer,
@@ -223,13 +223,13 @@ export const UpdateCheckModal: React.FC = () => {
               </div>
 
               <div style={{ fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
-                {downloadedInfo ? 'Update Ready to Install' : 'A New Version of Xivig is Available!'}
+                {downloadedInfo ? 'Update Ready to Install' : 'A New Version of XivCode is Available!'}
               </div>
 
               <div style={{ fontSize: '13px', color: '#d1d5db', marginTop: '8px', lineHeight: 1.5 }}>
                 {downloadedInfo ? (
                   <>
-                    Xivig <strong>v{downloadedInfo.version}</strong> has been downloaded. Restart now to update seamlessly without manual installation.
+                    XivCode <strong>v{downloadedInfo.version}</strong> has been downloaded. Restart now to update seamlessly without manual installation.
                   </>
                 ) : (
                   <>
@@ -440,11 +440,11 @@ export const UpdateCheckModal: React.FC = () => {
               </div>
 
               <div style={{ fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
-                Xivig Text Editor is up to date
+                XivCode is up to date
               </div>
 
               <div style={{ fontSize: '13px', color: '#9ca3af', marginTop: '6px', lineHeight: 1.5 }}>
-                You are running the newest version available: <strong>Release {(result?.currentVersion || pkg.version || '2.0.5').split('.').slice(0, 2).join('.')} (v{result?.currentVersion || pkg.version || '2.0.5'})</strong>.
+                You are running the newest version available: <strong>Release {(result?.currentVersion || pkg.version || '2.0.6').split('.').slice(0, 2).join('.')} (v{result?.currentVersion || pkg.version || '2.0.6'})</strong>.
               </div>
 
               <div

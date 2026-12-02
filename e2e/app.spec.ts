@@ -1,7 +1,7 @@
 import { test, expect, _electron as electron } from '@playwright/test';
 import path from 'node:path';
 
-test.describe('Xivig Editor Application Workflows', () => {
+test.describe('XivCode Application Workflows', () => {
   let app: any;
 
   test.beforeEach(async () => {
@@ -25,7 +25,7 @@ test.describe('Xivig Editor Application Workflows', () => {
     expect(window).toBeTruthy();
 
     const title = await window.title();
-    expect(title).toContain('Xivig');
+    expect(title).toContain('XivCode');
 
     // Verify root layout container is rendered
     const root = await window.$('#root');

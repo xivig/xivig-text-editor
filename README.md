@@ -1,13 +1,13 @@
-# XIVIG TEXT EDITOR 2.0 ⚡
+# XivCode 2.0 ⚡
 ### The Ultimate Developer Workspace
 > *A fast, extensible, cross-platform desktop code editor built for professional developers.*
 
 <p align="center">
-  <img src="public/logo.png" alt="Xivig Text Editor" width="96" height="96" style="width: 96px; height: 96px; object-fit: contain;" />
+  <img src="public/logo.png" alt="XivCode" width="96" height="96" style="width: 96px; height: 96px; object-fit: contain;" />
 </p>
 
 <p align="center">
-  <a href="#-key-features"><img src="https://img.shields.io/badge/Release-2.0.5-6c8cff.svg" alt="Release 2.0.5" /></a>
+  <a href="#-key-features"><img src="https://img.shields.io/badge/Release-2.0.6-6c8cff.svg" alt="Release 2.0.6" /></a>
   <a href="#-automated-testing--quality-assurance"><img src="https://img.shields.io/badge/Tests-751%20Passed-success.svg" alt="Tests Passed" /></a>
   <a href="#-security-architecture--hardening"><img src="https://img.shields.io/badge/Vulnerabilities-0-brightgreen.svg" alt="0 Vulnerabilities" /></a>
   <a href="#-tech-stack--architecture"><img src="https://img.shields.io/badge/Electron-45-47848f.svg" alt="Electron 45" /></a>
@@ -32,7 +32,7 @@
 ---
 
 ## ✅ Definition of Done
-Every feature in Xivig Text Editor adheres to our strict engineering criteria:
+Every feature in XivCode adheres to our strict engineering criteria:
 - **Functional implementation**: End-to-end verified logic with no mocked regressions.
 - **Settings and customization**: User-configurable via Settings UI or JSON preferences where appropriate.
 - **Keyboard shortcuts**: Direct, conflict-free hotkey bindings for fast invocation.
@@ -45,9 +45,9 @@ Every feature in Xivig Text Editor adheres to our strict engineering criteria:
 
 ## 📖 Overview
 
-**Xivig Text Editor 2.0** is an ultra-responsive, modern desktop code editor designed for developers who demand speed, elegant typography, powerful multi-cursor editing, and seamless web development tools. Built from the ground up with **CodeMirror 6**, **Electron 45**, **React 18**, and **Vite 6**, Xivig blends the lightning speed of Sublime Text with the intuitive live tooling of modern web IDEs.
+**XivCode 2.0** is an ultra-responsive, modern desktop code editor designed for developers who demand speed, elegant typography, powerful multi-cursor editing, and seamless web development tools. Built from the ground up with **CodeMirror 6**, **Electron 45**, **React 18**, and **Vite 6**, XivCode blends the lightning speed of Sublime Text with the intuitive live tooling of modern web IDEs.
 
-For a full step-by-step user manual, check out the [Comprehensive How-To Guide](docs/HOW_TO.md) or read more [About Xivig Text Editor](ABOUT.md).
+For a full step-by-step user manual, check out the [Comprehensive How-To Guide](docs/HOW_TO.md) or read more [About XivCode](ABOUT.md).
 
 ### 📚 Project Documentation
 - [Comprehensive How-To Guide](docs/HOW_TO.md) — Step-by-step user manual and feature reference
@@ -66,14 +66,14 @@ Download the official release binaries for your operating system:
 
 | Platform | Format | Direct Download Link | Description |
 |---|---|---|---|
-| **Windows** | `.exe` (Installer) | [**Download Setup (v2.0.5)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.5/Xivig.Text.Editor.Setup.2.0.5.exe) | NSIS Installer with desktop and start menu shortcuts |
-| **Windows** | `.exe` (Portable) | [**Download Portable (v2.0.5)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.5/Xivig.Text.Editor.2.0.5.exe) | Zero-install standalone executable |
-| **macOS** | `.dmg` (Universal) | [**Download DMG (v2.0.5)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.5/Xivig-Text-Editor-2.0.5.dmg) | macOS Disk Image (Universal: Apple Silicon & Intel) |
-| **macOS** | `.zip` (Universal) | [**Download macOS Bundle (v2.0.5)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.5/Xivig-Text-Editor-2.0.5-mac.zip) | Native macOS `.app` bundle (Universal binary) |
-| **Linux** | `.AppImage` (x64) | [**Download AppImage (v2.0.5)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.5/Xivig-Text-Editor-2.0.5.AppImage) | Standalone Linux x64 AppImage |
-| **Linux** | `.deb` (x64) | [**Download DEB (v2.0.5)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.5/xivig-text-editor_2.0.5_amd64.deb) | Debian / Ubuntu amd64 package |
-| **Linux** | `.tar.gz` (x64) | [**Download tar.gz (v2.0.5)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.5/Xivig-Text-Editor-2.0.5-linux-x64.tar.gz) | Standalone Linux x64 binary archive |
-| **Linux** | `.zip` (x64) | [**Download zip (v2.0.5)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.5/Xivig-Text-Editor-2.0.5-linux-x64.zip) | Standalone Linux x64 zip bundle |
+| **Windows** | `.exe` (Installer) | [**Download Setup (v2.0.6)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.6/XivCode.Setup.2.0.6.exe) | NSIS Installer with desktop and start menu shortcuts |
+| **Windows** | `.exe` (Portable) | [**Download Portable (v2.0.6)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.6/XivCode.2.0.6.exe) | Zero-install standalone executable |
+| **macOS** | `.dmg` (Universal) | [**Download DMG (v2.0.6)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.6/XivCode-2.0.6.dmg) | macOS Disk Image (Universal: Apple Silicon & Intel) |
+| **macOS** | `.zip` (Universal) | [**Download macOS Bundle (v2.0.6)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.6/XivCode-2.0.6-mac.zip) | Native macOS `.app` bundle (Universal binary) |
+| **Linux** | `.AppImage` (x64) | [**Download AppImage (v2.0.6)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.6/XivCode-2.0.6.AppImage) | Standalone Linux x64 AppImage |
+| **Linux** | `.deb` (x64) | [**Download DEB (v2.0.6)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.6/xivcode_2.0.6_amd64.deb) | Debian / Ubuntu amd64 package |
+| **Linux** | `.tar.gz` (x64) | [**Download tar.gz (v2.0.6)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.6/XivCode-2.0.6-linux-x64.tar.gz) | Standalone Linux x64 binary archive |
+| **Linux** | `.zip` (x64) | [**Download zip (v2.0.6)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.0.6/XivCode-2.0.6-linux-x64.zip) | Standalone Linux x64 zip bundle |
 
 > All releases, release notes, and SHA-256 checksums are hosted on the [GitHub Releases Page](https://github.com/xivig/xivig-text-editor/releases).
 
@@ -206,10 +206,10 @@ Download the official release binaries for your operating system:
 - **Rainbow Indentation Guides**: Vertical guide lines mirror code nesting depth for instant visual scanning of complex block scopes.
 - **Dynamic Toggle & Zero-Restart**: Enable/disable brackets and guides instantly from Settings (`Ctrl+,`) or Extension Manager with zero editor restart.
 
-### 🎨 Official Color Theme Suite (10 Themes)
+### 🎨 Official Color Theme Suite (10 Featured Themes + Classic Built-ins)
 - **Dracula (Official)**: Full-fidelity Dracula theme palette with signature purple, cyan, pink, and yellow token highlights and optical ligature tuning.
-- **10 Curated Themes**: Switch instantly between *Xivig Dark*, *Dracula (Official)*, *Monokai Pro*, *One Dark Pro*, *Solarized Light*, *Nord Theme*, *Tokyo Night*, *Cyberpunk 2077*, *GitHub Dark*, and *SynthWave '84*.
-- **Integrated Theme Switcher**: Visual palette selector in Settings (`Ctrl+,`) and Command Palette (`Ctrl+K Ctrl+T`) with instant application across all editors and panes.
+- **10 Featured Pill Themes**: Switch instantly between *Dracula (Official)*, *Tokyo Night*, *Cyberpunk 2077*, *One Dark Pro*, *Monokai Pro*, *Nord Frost*, *Gruvbox Dark*, *Catppuccin Mocha*, *Night Owl*, and *Polar Light* (plus *XivCode Dark*, *SynthWave '84*, *GitHub Dark*, and *Solarized Light*).
+- **Integrated Theme Switcher**: Interactive 2-row theme pills in Settings (`Ctrl+,`) & Welcome view, `Tools -> Theme Selection` flyout submenu, and Command Palette (`Ctrl+Shift+P`).
 
 ### ⚙️ VS Code-Style Settings Panel (`Ctrl+,`)
 - **Visual Categorized Preferences**: Tree-driven navigation across *Text Editor*, *Workbench*, *Window*, *Features*, *Application*, and *Extensions*.
@@ -329,7 +329,7 @@ Download the official release binaries for your operating system:
 ## 🛠️ Tech Stack & Architecture
 
 ```
-Xivig Text Editor
+XivCode
 ├── Desktop Shell: Electron 45 (Context Isolation, Sandboxed Preload, Dynamic CSP)
 ├── Security Layer: Canonical realpath validation, IPC frame authentication, atomic writes
 ├── Language Engine: JSON-RPC 2.0 LSP Client (Diagnostics, Inlay Hints, Code Actions, Hover)
@@ -371,7 +371,7 @@ Xivig implements defense-in-depth security across the Electron main process, IPC
 
 ## 🧪 Automated Testing & Quality Assurance
 
-Xivig Text Editor maintains enterprise-grade test automation and CI verification:
+XivCode maintains enterprise-grade test automation and CI verification:
 
 | Test Category | Test Suites | Status | Focus Areas |
 |---|---|---|---|
@@ -400,21 +400,21 @@ npm audit
 
 ## 📦 Multi-Platform Installation & Binaries
 
-Xivig Text Editor is packaged for **Windows**, **Linux**, and **macOS**.
+XivCode is packaged for **Windows**, **Linux**, and **macOS**.
 
 ### Binary Types Produced
 - **Windows**:
-  - `Xivig.Text.Editor.Setup.2.0.5.exe` (NSIS Installer with desktop/start-menu shortcuts)
-  - `Xivig.Text.Editor.2.0.5.exe` (Zero-install standalone portable executable)
+  - `XivCode.Setup.2.0.6.exe` (NSIS Installer with desktop/start-menu shortcuts)
+  - `XivCode.2.0.6.exe` (Zero-install standalone portable executable)
   - `win-unpacked/` (Direct portable folder)
 - **Linux**:
-  - `Xivig-Text-Editor-2.0.5.AppImage` (Universal plug-and-play Linux executable)
-  - `xivig-text-editor_2.0.5_amd64.deb` (Debian / Ubuntu amd64 package)
-  - `Xivig-Text-Editor-2.0.5-linux-x64.tar.gz` (Standalone Linux x64 binary archive)
-  - `Xivig-Text-Editor-2.0.5-linux-x64.zip` (Standalone Linux x64 zip bundle)
+  - `XivCode-2.0.6.AppImage` (Universal plug-and-play Linux executable)
+  - `xivcode_2.0.6_amd64.deb` (Debian / Ubuntu amd64 package)
+  - `XivCode-2.0.6-linux-x64.tar.gz` (Standalone Linux x64 binary archive)
+  - `XivCode-2.0.6-linux-x64.zip` (Standalone Linux x64 zip bundle)
 - **macOS**:
-  - `Xivig-Text-Editor-2.0.5.dmg` (macOS Drag-and-Drop Disk Image: Universal for Apple Silicon & Intel)
-  - `Xivig-Text-Editor-2.0.5-mac.zip` (Native macOS .app bundle: Universal binary)
+  - `XivCode-2.0.6.dmg` (macOS Drag-and-Drop Disk Image: Universal for Apple Silicon & Intel)
+  - `XivCode-2.0.6-mac.zip` (Native macOS .app bundle: Universal binary)
 
 ---
 
@@ -464,19 +464,19 @@ Automated cross-platform compilation is powered by GitHub Actions in [`.github/w
 - Builds native Windows `.exe` installers on `windows-latest`.
 - Builds universal Linux `.AppImage` and `.deb` binaries on `ubuntu-latest`.
 - Builds signed macOS `.dmg` and `.zip` binaries on `macos-latest`.
-- Automatically publishes release assets to GitHub Releases upon tagging a version (e.g. `v2.0.5`).
+- Automatically publishes release assets to GitHub Releases upon tagging a version (e.g. `v2.0.6`).
 - See the [Code Signing Guide](docs/CODE_SIGNING.md) for configuring release signing secrets.
 
 ---
 
 ## 📄 Release Information & Attributions
 
-- **App Name**: Xivig Text Editor
-- **Release Version**: 2.0.5 (Build 2.0.5)
+- **App Name**: XivCode
+- **Release Version**: 2.0.6 (Build 2.0.6)
 - **Tagline**: The Ultimate Developer Workspace
 - **Release Credits**: **Bandhu**
 - **Documentation & Source**: [https://github.com/xivig/xivig-text-editor](https://github.com/xivig/xivig-text-editor)
-- **Legal**: Copyright © 2026 Xivig. All rights reserved.
+- **Legal**: Copyright © 2026 XivCode. All rights reserved.
 
 ### Third-Party Libraries & Licenses
 - **CodeMirror 6**: MIT License (Marijn Haverbeke and contributors)

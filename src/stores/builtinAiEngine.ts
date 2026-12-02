@@ -292,7 +292,7 @@ export const MyComponent: React.FC = () => {
   }
 
   return {
-    reply: `### Xivig AI Assistant\n\nI am your intelligent in-editor programming assistant. I can:\n- **Explain code**: Break down algorithms, syntax, and time/space complexity.\n- **Find bugs**: Locate race conditions, memory leaks, or unhandled errors.\n- **Generate tests**: Produce unit test suites in Vitest, Jest, or PyTest.\n- **Refactor code**: Modernize patterns, enforce strict types, and optimize performance.\n\n*Tip:* Select any code in your editor and click one of the quick pills above (e.g. **Explain**, **Bugs**, or **Tests**)!`,
+    reply: `### XivCode AI Assistant\n\nI am your intelligent in-editor programming assistant. I can:\n- **Explain code**: Break down algorithms, syntax, and time/space complexity.\n- **Find bugs**: Locate race conditions, memory leaks, or unhandled errors.\n- **Generate tests**: Produce unit test suites in Vitest, Jest, or PyTest.\n- **Refactor code**: Modernize patterns, enforce strict types, and optimize performance.\n\n*Tip:* Select any code in your editor and click one of the quick pills above (e.g. **Explain**, **Bugs**, or **Tests**)!`,
     tokensUsed: 65,
   };
 }

@@ -568,7 +568,7 @@ export const LanguageServersModal: React.FC = () => {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Activity size={14} color="#35b779" />
-            <span>Multiple language servers can run concurrently without restarting Xivig.</span>
+            <span>Multiple language servers can run concurrently without restarting XivCode.</span>
           </div>
           <button
             onClick={closeModal}

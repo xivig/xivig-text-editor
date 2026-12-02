@@ -28,7 +28,7 @@ export const DevToolboxModal: React.FC<Props> = ({ isOpen, onClose, initialTab =
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // 1. JSON Tool state
-  const [jsonInput, setJsonInput] = useState('{"name":"Xivig Text Editor","version":"1.5.0","features":["LSP","DAP","Formatters","WebToolkit"]}');
+  const [jsonInput, setJsonInput] = useState('{"name":"XivCode","version":"2.0.6","features":["LSP","DAP","Formatters","WebToolkit"]}');
   const [jsonError, setJsonError] = useState<string | null>(null);
 
   // 2. Regex Tool state
@@ -622,7 +622,7 @@ export const DevToolboxModal: React.FC<Props> = ({ isOpen, onClose, initialTab =
               </div>
               {clipboardHistory.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '30px 10px', color: 'var(--xivig-text-dim)', fontSize: '12px' }}>
-                  No clippings in history yet. Copying text in Xivig will record items here.
+                  No clippings in history yet. Copying text in XivCode will record items here.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '350px', overflowY: 'auto' }}>

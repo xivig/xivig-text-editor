@@ -34,7 +34,7 @@ export const Titlebar: React.FC = () => {
     currentFolderName ? `${currentFolderName}` : null,
   ]
     .filter(Boolean)
-    .join('  —  ') || 'Xivig Editor';
+    .join('  —  ') || 'XivCode';
 
   return (
     <header style={titlebarStyle}>
@@ -43,12 +43,12 @@ export const Titlebar: React.FC = () => {
         <div style={logoWrapperStyle}>
           <img
             src={logoUrl}
-            alt="Xivig Logo"
+            alt="XivCode Logo"
             style={{ width: '18px', height: '18px', objectFit: 'contain', display: 'block' }}
           />
         </div>
-        <span style={brandTextStyle}>Xivig</span>
-        <span style={versionPillStyle}>v2.0.5</span>
+        <span style={brandTextStyle}>XivCode</span>
+        <span style={versionPillStyle}>v2.0.6</span>
       </div>
 
       {/* Modern Centered Command Center Pill */}

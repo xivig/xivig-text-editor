@@ -121,7 +121,7 @@ export const RemoveLicenseModal: React.FC = () => {
                 License Key Removed
               </div>
               <div style={{ fontSize: '12px', color: '#9ca3af', marginTop: '6px' }}>
-                Xivig Text Editor is now operating under the Community Open Source License.
+                XivCode is now operating under the Community Open Source License.
               </div>
               <button
                 onClick={close}
@@ -162,7 +162,7 @@ export const RemoveLicenseModal: React.FC = () => {
                   <div style={{ fontSize: '12px', color: '#9ca3af', marginTop: '4px', lineHeight: 1.5 }}>
                     Registered To: <strong style={{ color: '#ffffff' }}>Bandhu</strong>
                     <br />
-                    Tier: <span style={{ color: '#4aa2f2' }}>Xivig Open License</span>
+                    Tier: <span style={{ color: '#4aa2f2' }}>XivCode Open License</span>
                     <br />
                     Key: <code style={{ color: '#a3e635' }}>XIVIG-2026-ACTIVE-PERPETUAL</code>
                   </div>

@@ -341,7 +341,7 @@ export const Menubar: React.FC = () => {
             }}
           />
           <span style={{ fontWeight: currentTheme === 'xivig-dark' ? 600 : 400, color: currentTheme === 'xivig-dark' ? 'var(--xivig-accent)' : 'inherit' }}>
-            Xivig Dark (Default)
+            XivCode Dark (Default)
           </span>
           {currentTheme === 'xivig-dark' && (
             <span style={{ marginLeft: 'auto', color: 'var(--xivig-accent)', display: 'flex', alignItems: 'center' }}>
@@ -1024,7 +1024,7 @@ export const Menubar: React.FC = () => {
       {
         label: (
           <span>
-            <u>A</u>bout Xivig Text Editor
+            <u>A</u>bout XivCode
           </span>
         ),
         action: openAboutModal,

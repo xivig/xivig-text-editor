@@ -68,7 +68,7 @@ export const useAiStore = create<AiState>((set, get) => ({
     {
       id: 'welcome',
       role: 'assistant',
-      content: 'Hello! I am your Xivig AI Coding Assistant.\n\nI can explain code, find bugs, generate unit tests, and refactor selections. Select any code in your editor and choose a quick action, or type a custom prompt below!',
+      content: 'Hello! I am your XivCode AI Coding Assistant.\n\nI can explain code, find bugs, generate unit tests, and refactor selections. Select any code in your editor and choose a quick action, or type a custom prompt below!',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ],
@@ -237,7 +237,7 @@ export const useAiStore = create<AiState>((set, get) => ({
             messages: [
               {
                 role: 'system',
-                content: 'You are an expert software engineer and in-editor assistant for Xivig Code Editor. Be concise, precise, and format proposed code within markdown code blocks (```language).',
+                content: 'You are an expert software engineer and in-editor assistant for XivCode. Be concise, precise, and format proposed code within markdown code blocks (```language).',
               },
               { role: 'user', content: fullPrompt },
             ],
