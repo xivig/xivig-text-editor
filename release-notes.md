@@ -2,7 +2,16 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.0.6**!
+We are thrilled to announce **XivCode v2.0.7**!
+
+## 🚀 What's New in v2.0.7
+
+### 🍎 macOS Tahoe (26) & Golden Gate (27+) Compatibility
+- **Universal Binary (`arm64` + `x86_64`)**: `XivCode-2.0.7.dmg` and `XivCode-2.0.7-mac.zip` now ship as true Universal macOS builds supporting both Apple Silicon and Intel Macs seamlessly.
+- **Valid Code Signature on Apple Silicon / Modern macOS**: Unsigned fallback builds now apply deep ad-hoc signing (`codesign --verify --deep --strict`) instead of leaving Mach-O bundles unsigned, eliminating instant AMFI / "damaged app" blocks on macOS Tahoe & Golden Gate (`xattr -cr "/Applications/XivCode.app"` clears browser quarantine).
+- **Electron `45.6.1` & Darwin Window Fixes**: Upgraded Electron runtime (`45.6.1`), isolated Windows-only GPU switches away from macOS, fixed macOS frameless window initialization (`titleBarStyle` conflict with AppKit on Tahoe/Golden Gate), added `open-file` handling, and ensured `node-pty` native helpers unpack and run reliably.
+
+---
 
 ## 🚀 What's New in v2.0.6
 

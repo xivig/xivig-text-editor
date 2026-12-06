@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.7] - 2026-12-06 — *Release 2.0.7: macOS Tahoe (26) & Golden Gate (27+) Universal Compatibility*
+
+### 🍎 macOS Tahoe & Golden Gate Fixes
+* **Universal macOS Binaries (`arm64` + `x86_64`)**: Updated `electron-builder` packaging (`package.json` & `.github/workflows/release.yml`) to build true Universal macOS `.dmg` and `.zip` artifacts (`x64ArchFiles: "**/node-pty/**"`) with `asarUnpack` for all `.node` native addons and executable permissions on `node-pty` `spawn-helper`.
+* **Ad-Hoc Deep Signing & Entitlements**: Added strict deep ad-hoc code signing (`identity: "-"`, `hardenedRuntime: false`, `timestamp: "none"`) in CI when `CSC_LINK` is absent so Apple Silicon & macOS Tahoe/Golden Gate AMFI checks pass (`codesign --verify --deep --strict`), and updated `build/entitlements.mac.plist` for modern Electron helper processes and native addons.
+* **Electron 45.6.1 & Darwin Window Stability**: Upgraded Electron from `^45.4.1` to `^45.6.1`, scoped Windows GPU Chromium flags strictly to `win32`, avoided combining `frame: false` with `titleBarStyle: 'hidden'` on macOS AppKit windows, and added an `app.on('open-file', ...)` handler.
+
+---
+
 ## [2.0.6] - 2026-12-02 — *Release 2.0.6: Rebrand to XivCode & Azure Trusted Signing CI Pipeline*
 
 ### ✨ Rebranding to XivCode

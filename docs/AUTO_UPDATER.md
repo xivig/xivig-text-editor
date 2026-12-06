@@ -1,6 +1,6 @@
 # XivCode — In-Place Seamless Auto-Updater 🔄
 
-This document details the architecture, IPC event pipeline, user experience, and silent in-place installation workflow for **XivCode 2.0.6**.
+This document details the architecture, IPC event pipeline, user experience, and silent in-place installation workflow for **XivCode 2.0.7**.
 
 ---
 
@@ -19,7 +19,7 @@ The auto-update system in XivCode is modeled directly after **Visual Studio Code
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ 🔄 XivCode Update Ready: Version 2.0.6 is ready. [ ⟳ Restart XivCode to Update ] │
+│ 🔄 XivCode Update Ready: Version 2.0.7 is ready. [ ⟳ Restart XivCode to Update ] │
 ├──────┬──────────────────────────────────────────────────────────────┬───────┤
 │ 📁   │                                                              │       │
 │ 🔍   │  Code Editor                                                 │       │

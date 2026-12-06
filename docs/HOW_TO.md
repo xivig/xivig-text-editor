@@ -1,6 +1,6 @@
 # XivCode 2.0 — Comprehensive How-To Guide 📖
 
-Welcome to the official user manual and how-to guide for **XivCode 2.0 — The Ultimate Developer Workspace** (Release 2.0.6 — Build 2.0.6). This document provides detailed, step-by-step instructions on utilizing every feature of XivCode to maximize your coding productivity.
+Welcome to the official user manual and how-to guide for **XivCode 2.0 — The Ultimate Developer Workspace** (Release 2.0.7 — Build 2.0.7). This document provides detailed, step-by-step instructions on utilizing every feature of XivCode to maximize your coding productivity.
 
 ### Product Principles
 - **Lightweight and Fast** • **Keyboard-First** • **Beautiful and Customizable** • **Intelligent Coding Assistance** • **Excellent Web Development Experience** • **Secure Extension Ecosystem** • **Reliable Across Windows, macOS and Linux**
@@ -37,7 +37,7 @@ Every feature in XivCode 2.0 is functionally implemented, customizable via setti
 ### Launching the Application
 - **Windows**: Run `XivCode.exe` or launch from the Start Menu / Desktop shortcut.
 - **Linux**: Execute the `.AppImage` (ensure executable permission: `chmod +x XivCode-*.AppImage`) or install the `.deb` package (`sudo dpkg -i xivcode_*.deb`).
-- **macOS**: Extract `XivCode-2.0.6-mac.zip` (or `.dmg`) and move `XivCode.app` to your `/Applications` folder. On first launch, right-click and select **Open** or run `xattr -cr "/Applications/XivCode.app"`.
+- **macOS**: Extract `XivCode-2.0.7-mac.zip` (or open `XivCode-2.0.7.dmg`) and move `XivCode.app` to `/Applications`. On **macOS Tahoe (26) / Golden Gate (27+)** or Sequoia, if macOS reports quarantine from your browser download, run `xattr -cr "/Applications/XivCode.app"` in Terminal (or click **Open Anyway** under **System Settings → Privacy & Security**).
 
 ### First-Run Overview
 When you open XivCode for the first time, you will be greeted by the **Welcome** screen.

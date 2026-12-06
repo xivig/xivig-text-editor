@@ -60,12 +60,17 @@ When neither Azure Trusted Signing nor `WIN_CSC_LINK` / `CSC_LINK` is set, `elec
 
 ---
 
-## 3. macOS (Developer ID `.p12` + Notarization)
-`build/entitlements.mac.plist` is wired into `package.json` (`build.mac`) with `hardenedRuntime: true`.
+## 3. macOS (Developer ID `.p12` + Notarization & Universal Ad-Hoc Fallback)
+`build/entitlements.mac.plist` is wired into `package.json` (`build.mac`) for Universal (`arm64` + `x86_64`) builds (`minimumSystemVersion: 11.0.0`, `x64ArchFiles: "**/node-pty/**"`):
 
-- `CSC_LINK`: Base64-encoded Developer ID Application `.p12` certificate (or path/URL).
-- `CSC_KEY_PASSWORD`: Password for the `.p12` file.
-- `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`: Required for Apple notarization in CI.
+- **With Developer ID (`CSC_LINK` set)**:
+  - `CSC_LINK`: Base64-encoded Developer ID Application `.p12` certificate (or path/URL).
+  - `CSC_KEY_PASSWORD`: Password for the `.p12` file.
+  - `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`: Required for Apple notarization in CI.
+  - Uses `hardenedRuntime: true` with `build/entitlements.mac.plist`.
+- **Without `CSC_LINK` (CI Ad-Hoc Fallback for Apple Silicon, macOS Tahoe & Golden Gate)**:
+  - `.github/workflows/release.yml` automatically applies deep ad-hoc signing (`identity: "-"`, `hardenedRuntime: false`, `timestamp: "none"`) and verifies `lipo -archs` (`x86_64` + `arm64`) plus `codesign --verify --deep --strict`.
+  - Users downloading an ad-hoc build from a browser can clear the quarantine attribute with `xattr -cr "/Applications/XivCode.app"` or allow it in **System Settings → Privacy & Security**.
 
 ---
 

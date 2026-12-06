@@ -1,6 +1,6 @@
 {
   "name": "xivig-text-editor",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "productName": "XivCode",
   "private": true,
   "description": "⚡ XivCode 2.0 - The Ultimate Developer Workspace. Ultra-fast, keyboard-first desktop code editor built for professional developers.",
@@ -28,14 +28,15 @@
     "package": "npm run build && electron-builder",
     "package:win": "npm run build && electron-builder --win",
     "package:linux": "npm run build && electron-builder --linux",
-    "package:mac": "npm run build && electron-builder --mac --arm64"
+    "package:mac": "npm run build && electron-builder --mac --universal"
   },
   "build": {
     "appId": "com.xivig.texteditor",
     "productName": "XivCode",
     "npmRebuild": false,
     "asarUnpack": [
-      "**/node_modules/node-pty/**"
+      "**/node_modules/node-pty/**",
+      "**/*.node"
     ],
     "directories": {
       "output": "release"
@@ -164,25 +165,23 @@
       "category": "public.app-category.developer-tools",
       "icon": "public/logo.png",
       "artifactName": "XivCode-${version}-mac.${ext}",
+      "minimumSystemVersion": "11.0.0",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
+      "x64ArchFiles": "**/node-pty/**",
       "target": [
         {
           "target": "dmg",
           "arch": [
-            "universal",
-            "arm64",
-            "x64"
+            "universal"
           ]
         },
         {
           "target": "zip",
           "arch": [
-            "universal",
-            "arm64",
-            "x64"
+            "universal"
           ]
         }
       ]
@@ -224,7 +223,7 @@
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^45.4.1",
+    "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "jsdom": "^31.0.1",
     "typescript": "^5.7.3",

@@ -153,8 +153,9 @@ jobs:
       - name: Package macOS Binaries (DMG & ZIP)
         if: runner.os == 'macOS'
         run: |
+          chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper 2>/dev/null || true
           if [ -n "${CSC_LINK}" ]; then
-            npx electron-builder --mac dmg zip --arm64 --publish never
+            npx electron-builder --mac dmg zip --universal --publish never
           else
             unset CSC_LINK
             unset CSC_KEY_PASSWORD
@@ -162,8 +163,42 @@ jobs:
             unset APPLE_APP_SPECIFIC_PASSWORD
             unset APPLE_TEAM_ID
             export CSC_IDENTITY_AUTO_DISCOVERY=false
-            npx electron-builder --mac dmg zip --arm64 --publish never -c.mac.identity=null
+            cleanup_mac_cfg() {
+              rm -f electron-builder.mac-adhoc.json
+              rm -rf /tmp/mac-verify
+            }
+            trap cleanup_mac_cfg EXIT
+            node -e '
+              const fs = require("fs");
+              const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+              const cfg = {
+                ...pkg.build,
+                mac: {
+                  ...pkg.build.mac,
+                  identity: "-",
+                  hardenedRuntime: false,
+                  timestamp: "none"
+                }
+              };
+              fs.writeFileSync("electron-builder.mac-adhoc.json", JSON.stringify(cfg, null, 2));
+            '
+            npx electron-builder --mac dmg zip --universal --publish never --config electron-builder.mac-adhoc.json
           fi
+
+          rm -rf /tmp/mac-verify
+          mkdir -p /tmp/mac-verify
+          ditto -xk release/XivCode-*-mac.zip /tmp/mac-verify
+          APP_PATH="/tmp/mac-verify/XivCode.app"
+          if [ ! -d "${APP_PATH}" ]; then
+            echo "::error::Expected macOS bundle missing from universal ZIP"
+            exit 1
+          fi
+          ARCHS=$(lipo -archs "${APP_PATH}/Contents/MacOS/XivCode")
+          echo "macOS binary architectures: ${ARCHS}"
+          echo "${ARCHS}" | grep -q "x86_64"
+          echo "${ARCHS}" | grep -q "arm64"
+          codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
+          rm -rf /tmp/mac-verify
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
           CSC_LINK: ${{ secrets.CSC_LINK }}

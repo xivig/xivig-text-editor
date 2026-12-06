@@ -163,12 +163,27 @@ if (typeof app?.on === 'function') {
       }
     }
   });
+
+  // Handle macOS Finder / Dock "Open With" or drag-to-icon file open events
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    const win = getActiveWindow();
+    if (win && !win.isDestroyed()) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+      openPathInWindow(win, filePath);
+    } else {
+      pendingStartupPath = filePath;
+    }
+  });
 }
 
-// 2. Prevent Chromium shader disk cache access denied errors on Windows
-app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
-app.commandLine.appendSwitch('enable-gpu-rasterization');
-app.commandLine.appendSwitch('enable-zero-copy');
+// 2. Windows-only Chromium GPU cache & rasterization flags (avoid Metal/CoreAnimation regressions on macOS Tahoe/Golden Gate)
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
+  app.commandLine.appendSwitch('enable-gpu-rasterization');
+  app.commandLine.appendSwitch('enable-zero-copy');
+}
 
 // Helper to clean stale .tmp files in userData left from sudden restarts
 function cleanStaleTempFiles(): void {
@@ -219,6 +234,8 @@ async function createWindow() {
     ? path.join(rootDir, 'public/logo.png')
     : path.join(RENDERER_DIST, 'logo.png');
 
+  const isMac = process.platform === 'darwin';
+
   const currentWin = new BrowserWindow({
     title: 'XivCode',
     icon: iconPath,
@@ -227,7 +244,7 @@ async function createWindow() {
     minWidth: 640,
     minHeight: 480,
     frame: false,
-    titleBarStyle: 'hidden',
+    ...(isMac ? {} : { titleBarStyle: 'hidden' }),
     backgroundColor: '#17191f',
     webPreferences: {
       preload,
@@ -1117,8 +1134,8 @@ ipcMain.handle('updater:check', async (event) => {
   if (!validateIpcSender(event)) {
     return {
       updateAvailable: false,
-      currentVersion: app.getVersion() || '2.0.6',
-      latestVersion: app.getVersion() || '2.0.6',
+      currentVersion: app.getVersion() || '2.0.7',
+      latestVersion: app.getVersion() || '2.0.7',
       error: 'Unauthorized IPC invocation',
     };
   }
@@ -1156,7 +1173,7 @@ ipcMain.handle('app:info', async (event) => {
   if (!validateIpcSender(event)) return null;
   return {
     name: app.getName() || 'XivCode',
-    version: app.getVersion() || '2.0.6',
+    version: app.getVersion() || '2.0.7',
     electron: process.versions.electron,
     node: process.versions.node,
     chrome: process.versions.chrome,

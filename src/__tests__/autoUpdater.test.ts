@@ -59,8 +59,8 @@ describe('Auto-Updater Store & Lifecycle (VS Code-style In-Place Updates)', () =
   it('performs manual check when application is up to date', async () => {
     const upToDateResult: UpdateCheckResult = {
       updateAvailable: false,
-      currentVersion: '2.0.6',
-      latestVersion: '2.0.6',
+      currentVersion: '2.0.7',
+      latestVersion: '2.0.7',
     };
     mockXivig.checkForUpdates.mockResolvedValueOnce(upToDateResult);
 
@@ -69,7 +69,7 @@ describe('Auto-Updater Store & Lifecycle (VS Code-style In-Place Updates)', () =
     expect(result).toEqual(upToDateResult);
     expect(useUpdateStore.getState().isChecking).toBe(false);
     expect(useUpdateStore.getState().updateInfo).toEqual(upToDateResult);
-    expect(useUpdateStore.getState().statusMessage).toContain("You're up to date! XivCode v2.0.6 is the latest version.");
+    expect(useUpdateStore.getState().statusMessage).toContain("You're up to date! XivCode v2.0.7 is the latest version.");
     expect(useUpdateStore.getState().isBannerDismissed).toBe(false);
   });
 
