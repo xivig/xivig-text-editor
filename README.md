@@ -418,6 +418,16 @@ XivCode is packaged for **Windows**, **Linux**, and **macOS**.
   - `XivCode-2.0.7.dmg` (macOS Drag-and-Drop Disk Image: Universal for Apple Silicon & Intel)
   - `XivCode-2.0.7-mac.zip` (Native macOS .app bundle: Universal binary)
 
+### 🍎 macOS First-Launch Note (Sequoia, Tahoe 26 & Golden Gate 27+)
+Because public builds are ad-hoc signed without a paid Apple Developer ID (`CSC_LINK`), macOS Gatekeeper flags apps downloaded via a web browser with the `com.apple.quarantine` attribute:
+
+1. Drag `XivCode.app` into `/Applications`.
+2. Clear the browser quarantine attribute in Terminal once:
+   ```bash
+   xattr -cr "/Applications/XivCode.app"
+   ```
+   Alternatively, attempt to open XivCode once and click **Open Anyway** under **System Settings → Privacy & Security**.
+
 ---
 
 ## 🚀 Building from Source
