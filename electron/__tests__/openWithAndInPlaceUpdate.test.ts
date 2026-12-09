@@ -61,6 +61,21 @@ describe('Windows Explorer "Open with" & In-Place Update Pipeline', () => {
       expect(pkg.build?.nsis?.differentialPackage).toBe(true);
       expect(pkg.build?.fileAssociations).toBeDefined();
       expect(pkg.build?.fileAssociations.length).toBeGreaterThan(0);
+
+      const associatedExts = pkg.build.fileAssociations.flatMap((entry: { ext: string[] }) => entry.ext);
+      for (const scriptExt of ['bat', 'cmd', 'sh', 'ps1']) {
+        expect(associatedExts).not.toContain(scriptExt);
+      }
+    });
+
+    it('restores native Windows script associations in build/installer.nsh on install and uninstall', () => {
+      const content = fs.readFileSync(installerNshPath, 'utf-8');
+      expect(content).toContain('!macro _xivcodeRestoreScriptAssoc');
+      expect(content).toContain('!insertmacro _xivcodeRestoreScriptAssoc "bat" "batfile"');
+      expect(content).toContain('!insertmacro _xivcodeRestoreScriptAssoc "cmd" "cmdfile"');
+      expect(content).toContain('!insertmacro _xivcodeRestoreScriptAssoc "sh" ""');
+      expect(content).toContain('!insertmacro _xivcodeRestoreScriptAssoc "ps1" "Microsoft.PowerShellScript.1"');
+      expect(content).toContain('SHChangeNotify');
     });
   });
 });
