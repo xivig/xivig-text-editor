@@ -2,7 +2,16 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.0.7**!
+We are thrilled to announce **XivCode v2.0.8**!
+
+## 🚀 What's New in v2.0.8
+
+### 🪟 Windows Shell & Batch Script Execution Fix (`.bat`, `.cmd`, `.sh`, `.ps1`)
+- **Native Shell/CMD Double-Click Preserved**: Removed `.bat`, `.cmd`, `.sh`, and `.ps1` from installer `fileAssociations` so executable scripts open cleanly in Command Prompt, Shell, or PowerShell instead of opening in XivCode. Right-click **Open with XivCode** remains available for editing any script.
+- **Automatic Registry Repair**: Installing or uninstalling **XivCode 2.0.8** automatically removes stale `"Source File"` associations on `.bat`, `.cmd`, `.sh`, and `.ps1` left by earlier builds, restores native Windows script handlers (`batfile`, `cmdfile`, `.sh`, `Microsoft.PowerShellScript.1`), and refreshes Explorer associations (`SHChangeNotify`).
+- **Updated Documentation**: Added macOS Gatekeeper (`xattr -cr`) and Windows script-handling documentation in `README.md`, `CHANGELOG.md`, and `docs/HOW_TO.md`.
+
+---
 
 ## 🚀 What's New in v2.0.7
 

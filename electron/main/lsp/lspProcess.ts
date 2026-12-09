@@ -109,7 +109,7 @@ export class LspProcess {
         capabilities: this.getClientCapabilities(),
         clientInfo: {
           name: 'XivCode',
-          version: '2.0.7',
+          version: '2.0.8',
         },
         initializationOptions: {},
       }, 12000);

@@ -60,13 +60,13 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
         // Fallback for mock/browser testing
         const fallbackResult: UpdateCheckResult = {
           updateAvailable: false,
-          currentVersion: '2.0.7',
-          latestVersion: '2.0.7',
+          currentVersion: '2.0.8',
+          latestVersion: '2.0.8',
         };
         set({
           isChecking: false,
           updateInfo: fallbackResult,
-          statusMessage: manual ? `You're up to date! XivCode v2.0.7 is the latest version.` : null,
+          statusMessage: manual ? `You're up to date! XivCode v2.0.8 is the latest version.` : null,
         });
         return fallbackResult;
       }
@@ -102,10 +102,10 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
             isDownloading: false,
             downloadProgress: null,
             downloadedInfo: {
-              version: '2.0.7',
+              version: '2.0.8',
               filePath: 'mock-update.exe',
-              assetName: 'XivCode.Setup.2.0.7.exe',
-              releaseName: 'XivCode v2.0.7',
+              assetName: 'XivCode.Setup.2.0.8.exe',
+              releaseName: 'XivCode v2.0.8',
             },
             isBannerDismissed: false,
           });

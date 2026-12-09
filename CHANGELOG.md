@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.8] - 2026-12-09 — *Release 2.0.8: Windows Script Execution & Registry Repair*
+
+### 🪟 Windows Installer & Shell Script Handling
+* **Preserve Native `.bat`, `.cmd`, `.sh`, `.ps1` Execution**: Removed executable script extensions (`sh`, `bat`, `cmd`, `ps1`) from `fileAssociations` in `package.json` so double-clicking scripts opens them in Command Prompt, Shell, or PowerShell instead of launching XivCode (while retaining right-click **Open with XivCode**).
+* **NSIS Upgrade & Uninstall Registry Repair**: Added `_xivcodeRestoreScriptAssoc` / `_xivcodeCleanExecutableScriptAssociations` macros and `SHChangeNotify` refresh in `build/installer.nsh` to clean up stale `"Source File"` associations in `HKCU`/`HKLM` and restore `batfile`, `cmdfile`, `.sh`, and `Microsoft.PowerShellScript.1`.
+* **README & Installer Tests**: Updated `README.md` with macOS Gatekeeper + Windows script association guidance and added regression checks in `electron/__tests__/openWithAndInPlaceUpdate.test.ts` (`752` passing tests across `73` suites).
+
+---
+
 ## [2.0.7] - 2026-12-06 — *Release 2.0.7: macOS Tahoe (26) & Golden Gate (27+) Universal Compatibility*
 
 ### 🍎 macOS Tahoe & Golden Gate Fixes
