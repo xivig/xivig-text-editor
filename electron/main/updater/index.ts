@@ -212,7 +212,7 @@ function downloadFile(
       rawUrl,
       {
         headers: {
-          'User-Agent': `XivCode-Update-Downloader/${app.getVersion() || '2.0.9'}`,
+          'User-Agent': `XivCode-Update-Downloader/${app.getVersion() || '2.1.0'}`,
           Accept: 'application/octet-stream',
         },
       },
@@ -308,7 +308,7 @@ function downloadFile(
  * Queries GitHub Releases API for the latest release tag and metadata.
  */
 export async function checkGitHubRelease(): Promise<UpdateCheckResult> {
-  const currentVersion = app.getVersion() || '2.0.9';
+  const currentVersion = app.getVersion() || '2.1.0';
 
   return new Promise((resolve) => {
     const options = {

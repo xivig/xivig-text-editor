@@ -16,7 +16,7 @@ import {
   getSetting,
   SavedSession,
 } from './database';
-import { watchWorkspace, stopWatching } from './watcher';
+import { watchWorkspace, addWorkspaceWatch, stopWatching } from './watcher';
 import {
   initTerminalSession,
   writeToTerminal,
@@ -584,7 +584,7 @@ ipcMain.handle('dialog:openFile', async (event) => {
   }
 });
 
-ipcMain.handle('dialog:openFolder', async (event) => {
+ipcMain.handle('dialog:openFolder', async (event, options?: { addToWorkspace?: boolean }) => {
   const targetWin = getValidatedWindow(event);
 
   const result = await dialog.showOpenDialog(targetWin, {
@@ -601,7 +601,6 @@ ipcMain.handle('dialog:openFolder', async (event) => {
     addApprovedWorkspace(targetWin.id, folderPath);
     const folderName = path.basename(folderPath) || folderPath;
     addRecentWorkspace(folderPath, folderName);
-    watchWorkspace(folderPath, targetWin);
 
     const entries = await fs.readdir(folderPath, { withFileTypes: true });
     const files = entries.map((entry) => ({
@@ -609,10 +608,83 @@ ipcMain.handle('dialog:openFolder', async (event) => {
       name: entry.name,
       isDirectory: entry.isDirectory(),
     }));
+
+    if (options?.addToWorkspace) {
+      addWorkspaceWatch(folderPath, targetWin);
+    } else {
+      watchWorkspace(folderPath, targetWin);
+    }
+
     return { canceled: false, folderPath, files };
   } catch (error: any) {
     return { canceled: false, folderPath, error: error.message };
   }
+});
+
+ipcMain.handle('fs:openDroppedPaths', async (event, rawPaths: unknown) => {
+  const targetWin = getValidatedWindow(event);
+  if (!Array.isArray(rawPaths) || rawPaths.length === 0) {
+    return { success: false, items: [] };
+  }
+
+  const uniquePaths = Array.from(
+    new Set(rawPaths.filter((p): p is string => typeof p === 'string' && p.trim().length > 0))
+  ).slice(0, 100);
+
+  const items = await Promise.all(
+    uniquePaths.map(async (rawPath) => {
+      try {
+        const safePath = validatePathInput(rawPath);
+        const stat = await fs.stat(safePath);
+
+        if (stat.isDirectory()) {
+          addApprovedWorkspace(targetWin.id, safePath);
+          const folderName = path.basename(safePath) || safePath;
+          addRecentWorkspace(safePath, folderName);
+
+          const entries = await fs.readdir(safePath, { withFileTypes: true });
+          const files = entries.map((entry) => ({
+            path: path.join(safePath, entry.name),
+            name: entry.name,
+            isDirectory: entry.isDirectory(),
+          }));
+
+          addWorkspaceWatch(safePath, targetWin);
+
+          return {
+            success: true as const,
+            type: 'folder' as const,
+            path: safePath,
+            name: folderName,
+            files,
+          };
+        }
+
+        if (stat.isFile()) {
+          addApprovedFile(targetWin.id, safePath);
+          addApprovedWorkspace(targetWin.id, path.dirname(safePath));
+          const readResult = await readFileContent(safePath);
+          const name = path.basename(safePath);
+          addRecentFile(safePath, name);
+
+          return {
+            success: true as const,
+            type: 'file' as const,
+            path: safePath,
+            name,
+            content: readResult.content,
+            isBinary: readResult.isBinary,
+          };
+        }
+
+        return { success: false as const, path: safePath, error: 'Unsupported filesystem entry' };
+      } catch (error: any) {
+        return { success: false as const, path: String(rawPath), error: error.message };
+      }
+    })
+  );
+
+  return { success: true, items };
 });
 
 ipcMain.handle('dialog:openWorkspaceFile', async (event) => {
@@ -961,7 +1033,7 @@ ipcMain.handle('workspace:watch', async (event, folderPath: string) => {
 
 ipcMain.handle('workspace:close', async (event, folderPath?: string) => {
   const targetWin = getValidatedWindow(event);
-  stopWatching(targetWin.id);
+  stopWatching(targetWin.id, folderPath);
   if (folderPath) {
     removeApprovedWorkspace(targetWin.id, folderPath);
   }
@@ -1134,8 +1206,8 @@ ipcMain.handle('updater:check', async (event) => {
   if (!validateIpcSender(event)) {
     return {
       updateAvailable: false,
-      currentVersion: app.getVersion() || '2.0.9',
-      latestVersion: app.getVersion() || '2.0.9',
+      currentVersion: app.getVersion() || '2.1.0',
+      latestVersion: app.getVersion() || '2.1.0',
       error: 'Unauthorized IPC invocation',
     };
   }
@@ -1173,7 +1245,7 @@ ipcMain.handle('app:info', async (event) => {
   if (!validateIpcSender(event)) return null;
   return {
     name: app.getName() || 'XivCode',
-    version: app.getVersion() || '2.0.9',
+    version: app.getVersion() || '2.1.0',
     electron: process.versions.electron,
     node: process.versions.node,
     chrome: process.versions.chrome,

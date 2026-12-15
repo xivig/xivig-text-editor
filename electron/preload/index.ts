@@ -1,9 +1,17 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 const xivigAPI = {
   // File operations
   openFileDialog: () => ipcRenderer.invoke('dialog:openFile'),
-  openFolderDialog: () => ipcRenderer.invoke('dialog:openFolder'),
+  openFolderDialog: (options?: { addToWorkspace?: boolean }) => ipcRenderer.invoke('dialog:openFolder', options),
+  openDroppedPaths: (paths: string[]) => ipcRenderer.invoke('fs:openDroppedPaths', paths),
+  getPathForFile: (file: File) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return (file as any)?.path || '';
+    }
+  },
   openWorkspaceFileDialog: () => ipcRenderer.invoke('dialog:openWorkspaceFile'),
   saveFile: (filePath: string, content: string) => ipcRenderer.invoke('file:save', { filePath, content }),
   saveFileDialog: (defaultName?: string, content?: string) => ipcRenderer.invoke('file:saveDialog', { defaultName, content }),

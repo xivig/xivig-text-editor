@@ -76,7 +76,7 @@ import {
   requestLspCodeActions,
   executeLspCodeAction,
 } from '../lsp';
-import { isImageFile, isSvgFile } from '../utils/imageUtils';
+import { handleDropTransfer, isSupportedDragPayload } from '../utils/dropHandler';
 
 export const App: React.FC = () => {
   const createNewDocument = useEditorStore((state) => state.createNewDocument);
@@ -133,6 +133,8 @@ export const App: React.FC = () => {
 
   const chordRef = React.useRef<string | null>(null);
   const chordTimeoutRef = React.useRef<any>(null);
+  const [editorDropZone, setEditorDropZone] = React.useState<'primary' | 'side' | null>(null);
+  const editorDragCounterRef = React.useRef(0);
 
   const isFormattingModalOpen = useUIStore((state) => state.isFormattingModalOpen);
   const closeFormattingModal = useUIStore((state) => state.closeFormattingModal);
@@ -261,11 +263,10 @@ export const App: React.FC = () => {
     }
   }, [openDocument, setCurrentFolder]);
 
-  // Global drag-and-drop file opening support
+  // Global drag-and-drop file & folder opening support
   useEffect(() => {
     const handleDragOver = (e: DragEvent) => {
       e.preventDefault();
-      e.stopPropagation();
       if (e.dataTransfer) {
         e.dataTransfer.dropEffect = 'copy';
       }
@@ -273,55 +274,10 @@ export const App: React.FC = () => {
 
     const handleDrop = async (e: DragEvent) => {
       e.preventDefault();
-      e.stopPropagation();
-
-      const files = e.dataTransfer?.files;
-      if (!files || files.length === 0) return;
-
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const filePath = (file as any).path || file.name;
-
-        if (window.xivig?.readFile && filePath) {
-          try {
-            const res = await window.xivig.readFile(filePath);
-            if (res.success && res.content !== undefined) {
-              openDocument({
-                path: filePath,
-                name: file.name,
-                content: res.content,
-                language: file.name,
-              });
-              continue;
-            }
-          } catch {}
-        }
-
-        // Fallback for browser FileReader (e.g. dev server or web preview)
-        const reader = new FileReader();
-        const isImg = isImageFile(file.name);
-        if (isImg && !isSvgFile(file.name)) {
-          reader.readAsDataURL(file);
-          reader.onload = () => {
-            openDocument({
-              path: null,
-              name: file.name,
-              content: reader.result as string,
-              language: file.name,
-            });
-          };
-        } else {
-          reader.readAsText(file);
-          reader.onload = () => {
-            openDocument({
-              path: null,
-              name: file.name,
-              content: reader.result as string,
-              language: file.name,
-            });
-          };
-        }
-      }
+      editorDragCounterRef.current = 0;
+      setEditorDropZone(null);
+      if (!isSupportedDragPayload(e.dataTransfer)) return;
+      await handleDropTransfer(e.dataTransfer, 'editor');
     };
 
     window.addEventListener('dragover', handleDragOver);
@@ -331,7 +287,7 @@ export const App: React.FC = () => {
       window.removeEventListener('dragover', handleDragOver);
       window.removeEventListener('drop', handleDrop);
     };
-  }, [openDocument]);
+  }, []);
 
   // Save session on window beforeunload
   useEffect(() => {
@@ -427,7 +383,7 @@ export const App: React.FC = () => {
           if (window.xivig?.openFolderDialog) {
             const res = await window.xivig.openFolderDialog();
             if (!res.canceled && res.folderPath && res.files) {
-              setCurrentFolder(res.folderPath, res.files);
+              setCurrentFolder(res.folderPath, res.files, { resetMultiRoot: true });
             }
           }
           return;
@@ -980,79 +936,208 @@ export const App: React.FC = () => {
         {!isDistractionFree && <ActivityBar />}
         {!isDistractionFree && <Sidebar />}
 
-        {/* Editor Area with Split Panes Support & Distraction Free Mode */}
-        {splitLayout === 'single' ? (
-          <main style={{ ...editorAreaStyle, flexDirection: 'row', maxWidth: isDistractionFree ? '1080px' : 'none', margin: isDistractionFree ? '0 auto' : '0' }}>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-              <TabBar pane="primary" />
-              <LinkedFileBanner />
-              <BreadcrumbBar pane="primary" />
-              <div style={editorSurfaceStyle}>
-                <SearchPanel />
-                <Editor pane="primary" />
+        {/* Editor Area with Split Panes Support, Side Drop Zone & Distraction Free Mode */}
+        {(() => {
+          const computeDropZone = (e: React.DragEvent<HTMLElement>): 'primary' | 'side' => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (splitLayout === 'two-rows') {
+              return e.clientY >= rect.top + rect.height * 0.5 ? 'side' : 'primary';
+            }
+            if (splitLayout === 'two-columns') {
+              return e.clientX >= rect.left + rect.width * 0.5 ? 'side' : 'primary';
+            }
+            return e.clientX >= rect.left + rect.width * 0.68 ? 'side' : 'primary';
+          };
+
+          const handleEditorDragEnter = (e: React.DragEvent<HTMLElement>) => {
+            if (!isSupportedDragPayload(e.dataTransfer)) return;
+            e.preventDefault();
+            editorDragCounterRef.current += 1;
+            setEditorDropZone(computeDropZone(e));
+          };
+
+          const handleEditorDragOver = (e: React.DragEvent<HTMLElement>) => {
+            if (!isSupportedDragPayload(e.dataTransfer)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.dropEffect = 'copy';
+            const nextZone = computeDropZone(e);
+            if (editorDropZone !== nextZone) {
+              setEditorDropZone(nextZone);
+            }
+          };
+
+          const handleEditorDragLeave = (e: React.DragEvent<HTMLElement>) => {
+            if (!editorDropZone) return;
+            e.preventDefault();
+            editorDragCounterRef.current = Math.max(0, editorDragCounterRef.current - 1);
+            if (editorDragCounterRef.current === 0) {
+              setEditorDropZone(null);
+            }
+          };
+
+          const handleEditorDrop = async (e: React.DragEvent<HTMLElement>) => {
+            if (!isSupportedDragPayload(e.dataTransfer)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const zone = computeDropZone(e);
+            editorDragCounterRef.current = 0;
+            setEditorDropZone(null);
+            await handleDropTransfer(e.dataTransfer, zone === 'side' ? 'editor-side' : 'editor');
+          };
+
+          const dropOverlay = editorDropZone ? (
+            <div
+              style={{
+                position: 'absolute',
+                top: splitLayout === 'two-rows' && editorDropZone === 'side' ? '50%' : 0,
+                bottom: 0,
+                left:
+                  editorDropZone === 'side'
+                    ? splitLayout === 'single'
+                      ? '68%'
+                      : splitLayout === 'two-columns'
+                      ? '50%'
+                      : 0
+                    : 0,
+                right:
+                  editorDropZone === 'primary' && splitLayout === 'two-columns' ? '50%' : 0,
+                height:
+                  splitLayout === 'two-rows' && editorDropZone === 'primary' ? '50%' : undefined,
+                zIndex: 60,
+                backgroundColor: 'rgba(108, 140, 255, 0.14)',
+                border: '2px dashed var(--xivig-accent, #6c8cff)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+              }}
+            >
+              <div
+                style={{
+                  backgroundColor: 'rgba(20, 22, 29, 0.92)',
+                  border: '1px solid var(--xivig-accent, #6c8cff)',
+                  color: '#ffffff',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  padding: '8px 14px',
+                  borderRadius: '6px',
+                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+                }}
+              >
+                {editorDropZone === 'side' ? 'Open to the Side' : 'Drop to Open'}
               </div>
             </div>
-            {isPreviewOpen && (
-              <div style={{ flex: 1, minWidth: '340px', height: '100%', overflow: 'hidden' }}>
-                {previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />}
-              </div>
-            )}
-          </main>
-        ) : splitLayout === 'two-columns' ? (
-          <main style={{ ...editorAreaStyle, flexDirection: 'row' }}>
-            {/* Primary Column */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', borderRight: '1px solid var(--xivig-border-subtle)', overflow: 'hidden' }}>
-              <TabBar pane="primary" />
-              <LinkedFileBanner />
-              <BreadcrumbBar pane="primary" />
-              <div style={editorSurfaceStyle}>
-                <SearchPanel />
-                <Editor pane="primary" />
-              </div>
-            </div>
-            {/* Secondary Column */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-              {isPreviewOpen ? (
-                previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />
-              ) : (
-                <>
-                  <TabBar pane="secondary" />
-                  <BreadcrumbBar pane="secondary" />
+          ) : null;
+
+          if (splitLayout === 'single') {
+            return (
+              <main
+                onDragEnter={handleEditorDragEnter}
+                onDragOver={handleEditorDragOver}
+                onDragLeave={handleEditorDragLeave}
+                onDrop={handleEditorDrop}
+                style={{
+                  ...editorAreaStyle,
+                  position: 'relative',
+                  flexDirection: 'row',
+                  maxWidth: isDistractionFree ? '1080px' : 'none',
+                  margin: isDistractionFree ? '0 auto' : '0',
+                }}
+              >
+                {dropOverlay}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+                  <TabBar pane="primary" />
+                  <LinkedFileBanner />
+                  <BreadcrumbBar pane="primary" />
                   <div style={editorSurfaceStyle}>
-                    <Editor pane="secondary" />
+                    <SearchPanel />
+                    <Editor pane="primary" />
                   </div>
-                </>
-              )}
-            </div>
-          </main>
-        ) : (
-          <main style={{ ...editorAreaStyle, flexDirection: 'column' }}>
-            {/* Top Row */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', borderBottom: '1px solid var(--xivig-border-subtle)', overflow: 'hidden' }}>
-              <TabBar pane="primary" />
-              <LinkedFileBanner />
-              <BreadcrumbBar pane="primary" />
-              <div style={editorSurfaceStyle}>
-                <SearchPanel />
-                <Editor pane="primary" />
-              </div>
-            </div>
-            {/* Bottom Row */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', overflow: 'hidden' }}>
-              {isPreviewOpen ? (
-                previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />
-              ) : (
-                <>
-                  <TabBar pane="secondary" />
-                  <BreadcrumbBar pane="secondary" />
+                </div>
+                {isPreviewOpen && (
+                  <div style={{ flex: 1, minWidth: '340px', height: '100%', overflow: 'hidden' }}>
+                    {previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />}
+                  </div>
+                )}
+              </main>
+            );
+          }
+
+          if (splitLayout === 'two-columns') {
+            return (
+              <main
+                onDragEnter={handleEditorDragEnter}
+                onDragOver={handleEditorDragOver}
+                onDragLeave={handleEditorDragLeave}
+                onDrop={handleEditorDrop}
+                style={{ ...editorAreaStyle, position: 'relative', flexDirection: 'row' }}
+              >
+                {dropOverlay}
+                {/* Primary Column */}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', borderRight: '1px solid var(--xivig-border-subtle)', overflow: 'hidden' }}>
+                  <TabBar pane="primary" />
+                  <LinkedFileBanner />
+                  <BreadcrumbBar pane="primary" />
                   <div style={editorSurfaceStyle}>
-                    <Editor pane="secondary" />
+                    <SearchPanel />
+                    <Editor pane="primary" />
                   </div>
-                </>
-              )}
-            </div>
-          </main>
-        )}
+                </div>
+                {/* Secondary Column */}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+                  {isPreviewOpen ? (
+                    previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />
+                  ) : (
+                    <>
+                      <TabBar pane="secondary" />
+                      <BreadcrumbBar pane="secondary" />
+                      <div style={editorSurfaceStyle}>
+                        <Editor pane="secondary" />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </main>
+            );
+          }
+
+          return (
+            <main
+              onDragEnter={handleEditorDragEnter}
+              onDragOver={handleEditorDragOver}
+              onDragLeave={handleEditorDragLeave}
+              onDrop={handleEditorDrop}
+              style={{ ...editorAreaStyle, position: 'relative', flexDirection: 'column' }}
+            >
+              {dropOverlay}
+              {/* Top Row */}
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', borderBottom: '1px solid var(--xivig-border-subtle)', overflow: 'hidden' }}>
+                <TabBar pane="primary" />
+                <LinkedFileBanner />
+                <BreadcrumbBar pane="primary" />
+                <div style={editorSurfaceStyle}>
+                  <SearchPanel />
+                  <Editor pane="primary" />
+                </div>
+              </div>
+              {/* Bottom Row */}
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', overflow: 'hidden' }}>
+                {isPreviewOpen ? (
+                  previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />
+                ) : (
+                  <>
+                    <TabBar pane="secondary" />
+                    <BreadcrumbBar pane="secondary" />
+                    <div style={editorSurfaceStyle}>
+                      <Editor pane="secondary" />
+                    </div>
+                  </>
+                )}
+              </div>
+            </main>
+          );
+        })()}
       </div>
 
       {/* Integrated Terminal & Bottom Panel */}

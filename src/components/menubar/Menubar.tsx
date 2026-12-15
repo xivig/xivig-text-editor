@@ -127,7 +127,7 @@ export const Menubar: React.FC = () => {
     if (window.xivig?.openFolderDialog) {
       const res = await window.xivig.openFolderDialog();
       if (!res.canceled && res.folderPath && res.files) {
-        setCurrentFolder(res.folderPath, res.files);
+        setCurrentFolder(res.folderPath, res.files, { resetMultiRoot: true });
       }
     }
   };
@@ -200,9 +200,9 @@ export const Menubar: React.FC = () => {
 
   const handleAddFolderToWorkspace = async () => {
     if (window.xivig?.openFolderDialog) {
-      const res = await window.xivig.openFolderDialog();
+      const res = await window.xivig.openFolderDialog({ addToWorkspace: true });
       if (!res.canceled && res.folderPath) {
-        await addWorkspaceFolder(res.folderPath);
+        await addWorkspaceFolder(res.folderPath, res.files);
       }
     }
   };

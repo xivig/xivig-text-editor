@@ -3,6 +3,73 @@ import { ActiveSidebarView, FileItem } from '../types/editor';
 import { RecentItem, GitFileChange } from '../types/electron';
 import { useEditorStore } from './editorStore';
 
+export interface RawDirEntry {
+  path: string;
+  name: string;
+  isDirectory: boolean;
+}
+
+const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const NON_PREVIEWABLE_BINARY_EXT = /\.(exe|dll|so|dylib|bin|zip|tar|gz|7z|rar|pdf|mp4|mov|avi|mp3|wav|db|sqlite|woff|woff2|ttf|eot|pyc|class|o|obj|pdb|lock)$/i;
+
+function normPath(p: string): string {
+  return p.replace(/\\/g, '/').replace(/\/+$/, '');
+}
+
+function compareFileItems(a: FileItem, b: FileItem): number {
+  if (a.isDirectory && !b.isDirectory) return -1;
+  if (!a.isDirectory && b.isDirectory) return 1;
+  return nameCollator.compare(a.name, b.name);
+}
+
+export function mapRawEntriesToFileItems(rawItems: RawDirEntry[]): FileItem[] {
+  return rawItems
+    .map((item) => ({
+      id: item.path,
+      name: item.name,
+      path: item.path,
+      isDirectory: item.isDirectory,
+      extension: item.name.includes('.') ? item.name.split('.').pop() : undefined,
+      isExpanded: false,
+      children: item.isDirectory ? [] : undefined,
+    }))
+    .sort(compareFileItems);
+}
+
+function updateTreeNode(
+  items: FileItem[],
+  targetPath: string,
+  updater: (item: FileItem) => FileItem
+): { items: FileItem[]; changed: boolean } {
+  let changed = false;
+  const next = items.map((item) => {
+    if (item.path === targetPath) {
+      changed = true;
+      return updater(item);
+    }
+    if (item.children && item.children.length > 0) {
+      const childRes = updateTreeNode(item.children, targetPath, updater);
+      if (childRes.changed) {
+        changed = true;
+        return { ...item, children: childRes.items };
+      }
+    }
+    return item;
+  });
+  return { items: changed ? next : items, changed };
+}
+
+function collapseTreeRec(items: FileItem[]): FileItem[] {
+  return items.map((item) => ({
+    ...item,
+    isExpanded: false,
+    children: item.children ? collapseTreeRec(item.children) : undefined,
+  }));
+}
+
+let refreshInFlight: Promise<void> | null = null;
+let pendingRefreshTarget: string | undefined = undefined;
+
 export interface FileClipboardItem {
   action: 'cut' | 'copy';
   path: string;
@@ -19,6 +86,7 @@ interface FileState {
   recentFiles: RecentItem[];
   recentWorkspaces: RecentItem[];
   workspaceFolders: Array<{ path: string; name: string }>;
+  workspaceTrees: Record<string, FileItem[]>;
   trustedWorkspaces: Record<string, boolean>;
   currentWorkspaceFile: string | null;
   isWorkspaceUntitled: boolean;
@@ -29,7 +97,7 @@ interface FileState {
 
   // Actions
   openWorkspaceFromFile: (workspacePath: string, rawContent?: string) => Promise<{ success: boolean; error?: string; workspaceName?: string }>;
-  addWorkspaceFolder: (folderPath: string) => Promise<{ success: boolean; error?: string }>;
+  addWorkspaceFolder: (folderPath: string, preloadedItems?: RawDirEntry[]) => Promise<{ success: boolean; error?: string }>;
   removeWorkspaceFolder: (folderPath: string) => void;
   saveWorkspaceAs: (savePath: string) => Promise<{ success: boolean; error?: string }>;
   duplicateWorkspace: () => { success: boolean; message: string };
@@ -47,7 +115,7 @@ interface FileState {
   setSearchFolderFilter: (folder: string | null) => void;
   setWorkspaceSearchQuery: (query: string) => void;
 
-  setCurrentFolder: (folderPath: string, items: Array<{ path: string; name: string; isDirectory: boolean }>) => void;
+  setCurrentFolder: (folderPath: string, items: RawDirEntry[], options?: { resetMultiRoot?: boolean }) => void;
   closeCurrentFolder: () => void;
   refreshCurrentFolder: (targetPathToExpand?: string) => Promise<void>;
   toggleFolderExpanded: (itemPath: string) => void;
@@ -76,6 +144,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   recentFiles: [],
   recentWorkspaces: [],
   workspaceFolders: [],
+  workspaceTrees: {},
   trustedWorkspaces: {},
   currentWorkspaceFile: null,
   isWorkspaceUntitled: false,
@@ -155,20 +224,35 @@ export const useFileStore = create<FileState>((set, get) => ({
       const wsFileName = workspacePath.split(/[/\\]/).filter(Boolean).pop() || 'workspace';
       const workspaceName = wsFileName.replace(/\.(code-workspace|xivig-workspace|json)$/i, '');
 
-      // Load primary folder file tree
-      if (window.xivig?.readDir) {
-        const dirRes = await window.xivig.readDir(primaryFolder.path);
-        if (dirRes.success && dirRes.items) {
-          get().setCurrentFolder(primaryFolder.path, dirRes.items);
-        } else {
-          get().setCurrentFolder(primaryFolder.path, []);
-        }
-      } else {
-        get().setCurrentFolder(primaryFolder.path, []);
+      // Load all workspace folder trees concurrently
+      const readDirFn = window.xivig?.readDir;
+      const folderEntries = readDirFn
+        ? await Promise.all(
+            resolvedFolders.map(async (rf) => {
+              try {
+                const dirRes = await readDirFn(rf.path);
+                return {
+                  path: rf.path,
+                  items: dirRes.success && dirRes.items ? dirRes.items : [],
+                };
+              } catch {
+                return { path: rf.path, items: [] as RawDirEntry[] };
+              }
+            })
+          )
+        : resolvedFolders.map((rf) => ({ path: rf.path, items: [] as RawDirEntry[] }));
+
+      const primaryEntry = folderEntries[0];
+      get().setCurrentFolder(primaryFolder.path, primaryEntry?.items || []);
+
+      const nextTrees: Record<string, FileItem[]> = {};
+      for (const entry of folderEntries) {
+        nextTrees[entry.path] = mapRawEntriesToFileItems(entry.items);
       }
 
       set({
         workspaceFolders: resolvedFolders,
+        workspaceTrees: nextTrees,
         currentWorkspaceFile: workspacePath,
         isWorkspaceUntitled: false,
         recentWorkspaces: [
@@ -188,48 +272,103 @@ export const useFileStore = create<FileState>((set, get) => ({
     }
   },
 
-  addWorkspaceFolder: async (folderPath: string) => {
+  addWorkspaceFolder: async (folderPath: string, preloadedItems?: RawDirEntry[]) => {
     const name = folderPath.split(/[/\\]/).filter(Boolean).pop() || folderPath;
-    const { workspaceFolders, currentFolderPath, currentFolderName } = get();
+    const { workspaceFolders, workspaceTrees, currentFolderPath, currentFolderName, fileTree } = get();
+    const targetNorm = normPath(folderPath);
+
+    const resolveFolderItems = async (): Promise<RawDirEntry[]> => {
+      if (preloadedItems) return preloadedItems;
+      if (window.xivig?.readDir) {
+        try {
+          const res = await window.xivig.readDir(folderPath);
+          if (res.success && res.items) return res.items;
+        } catch {}
+      }
+      return [];
+    };
 
     // If no folder currently open, set as main folder
     if (!currentFolderPath) {
-      if (window.xivig?.readDir) {
-        const res = await window.xivig.readDir(folderPath);
-        if (res.success && res.items) {
-          get().setCurrentFolder(folderPath, res.items);
-        } else {
-          get().setCurrentFolder(folderPath, []);
-        }
-      } else {
-        get().setCurrentFolder(folderPath, []);
-      }
-      set({ workspaceFolders: [{ path: folderPath, name }] });
+      const rawItems = await resolveFolderItems();
+      get().setCurrentFolder(folderPath, rawItems);
+      set((state) => ({
+        workspaceFolders: [{ path: folderPath, name }],
+        workspaceTrees: {
+          ...state.workspaceTrees,
+          [folderPath]: mapRawEntriesToFileItems(rawItems),
+        },
+      }));
       return { success: true };
     }
 
     // Ensure the current folder is part of workspaceFolders
     const newFolders = [...workspaceFolders];
-    if (currentFolderPath && !newFolders.some((f) => f.path === currentFolderPath)) {
+    const nextTrees: Record<string, FileItem[]> = { ...workspaceTrees };
+    if (currentFolderPath && !newFolders.some((f) => normPath(f.path) === normPath(currentFolderPath))) {
       newFolders.unshift({ path: currentFolderPath, name: currentFolderName || 'Root' });
     }
+    if (currentFolderPath && !nextTrees[currentFolderPath]) {
+      nextTrees[currentFolderPath] = fileTree;
+    }
 
-    if (!newFolders.some((f) => f.path === folderPath)) {
+    const alreadyExists = newFolders.some((f) => normPath(f.path) === targetNorm);
+    if (!alreadyExists) {
       newFolders.push({ path: folderPath, name });
     }
 
+    const rawItems = await resolveFolderItems();
+    nextTrees[folderPath] = mapRawEntriesToFileItems(rawItems);
+
     set({
       workspaceFolders: newFolders,
+      workspaceTrees: nextTrees,
       isWorkspaceUntitled: get().currentWorkspaceFile === null,
+      activeSidebarView: 'explorer',
+      isSidebarOpen: true,
     });
 
     return { success: true };
   },
 
   removeWorkspaceFolder: (folderPath: string) => {
-    set((state) => ({
-      workspaceFolders: state.workspaceFolders.filter((f) => f.path !== folderPath),
-    }));
+    const targetNorm = normPath(folderPath);
+    set((state) => {
+      const remaining = state.workspaceFolders.filter((f) => normPath(f.path) !== targetNorm);
+      const nextTrees = { ...state.workspaceTrees };
+      for (const key of Object.keys(nextTrees)) {
+        if (normPath(key) === targetNorm) {
+          delete nextTrees[key];
+        }
+      }
+
+      if (state.currentFolderPath && normPath(state.currentFolderPath) === targetNorm) {
+        if (remaining.length > 0) {
+          const nextPrimary = remaining[0];
+          const nextTree = nextTrees[nextPrimary.path] || [];
+          return {
+            workspaceFolders: remaining,
+            workspaceTrees: nextTrees,
+            currentFolderPath: nextPrimary.path,
+            currentFolderName: nextPrimary.name,
+            fileTree: nextTree,
+          };
+        }
+        return {
+          workspaceFolders: remaining,
+          workspaceTrees: nextTrees,
+          currentFolderPath: null,
+          currentFolderName: null,
+          fileTree: [],
+        };
+      }
+
+      return {
+        workspaceFolders: remaining,
+        workspaceTrees: nextTrees,
+      };
+    });
+    window.xivig?.closeWorkspace?.(folderPath)?.catch?.(() => {});
   },
 
   saveWorkspaceAs: async (savePath: string) => {
@@ -319,13 +458,16 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   collapseAllFolders: () => {
-    const collapseRec = (items: FileItem[]): FileItem[] =>
-      items.map((item) => ({
-        ...item,
-        isExpanded: false,
-        children: item.children ? collapseRec(item.children) : undefined,
-      }));
-    set((state) => ({ fileTree: collapseRec(state.fileTree) }));
+    set((state) => {
+      const nextTrees: Record<string, FileItem[]> = {};
+      for (const [k, tree] of Object.entries(state.workspaceTrees)) {
+        nextTrees[k] = collapseTreeRec(tree);
+      }
+      return {
+        fileTree: collapseTreeRec(state.fileTree),
+        workspaceTrees: nextTrees,
+      };
+    });
   },
 
   setFileFilterQuery: (query: string) => set({ fileFilterQuery: query }),
@@ -475,115 +617,147 @@ export const useFileStore = create<FileState>((set, get) => ({
       currentFolderPath: null,
       currentFolderName: null,
       fileTree: [],
+      workspaceFolders: [],
+      workspaceTrees: {},
+      currentWorkspaceFile: null,
+      isWorkspaceUntitled: false,
     });
   },
 
   refreshCurrentFolder: async (targetPathToExpand?: string) => {
-    const { currentFolderPath, fileTree } = get();
-    if (!currentFolderPath || !window.xivig?.readDir) return;
-
-    const norm = (p: string) => p.replace(/\\/g, '/');
-
-    // 1. Collect all paths that were already expanded by the user
-    const expandedPaths = new Set<string>();
-    const walkCollect = (items: FileItem[]) => {
-      for (const item of items) {
-        if (item.isDirectory && item.isExpanded) {
-          expandedPaths.add(norm(item.path));
-          if (item.children) {
-            walkCollect(item.children);
-          }
-        }
-      }
-    };
-    walkCollect(fileTree);
-
-    // 2. If targetPathToExpand is provided (e.g. after creating nested folder/file),
-    // automatically expand every ancestor directory leading to it so it is immediately visible
-    if (targetPathToExpand) {
-      const normCurrent = norm(currentFolderPath).replace(/\/+$/, '');
-      const normTarget = norm(targetPathToExpand).replace(/\/+$/, '');
-      if (normTarget.startsWith(normCurrent)) {
-        const relative = normTarget.slice(normCurrent.length).replace(/^\/+/, '');
-        const segments = relative.split('/').filter(Boolean);
-        let curr = normCurrent;
-        for (let i = 0; i < segments.length; i++) {
-          curr = `${curr}/${segments[i]}`;
-          expandedPaths.add(curr);
-        }
-      }
+    if (refreshInFlight) {
+      if (targetPathToExpand) pendingRefreshTarget = targetPathToExpand;
+      return refreshInFlight;
     }
 
-    // 3. Recursively load file tree preserving expanded state and fetching children
-    const loadDirectoryChildren = async (dirPath: string): Promise<FileItem[]> => {
-      if (!window.xivig?.readDir) return [];
-      const res = await window.xivig.readDir(dirPath);
-      if (!res.success || !res.items) return [];
+    const runRefresh = async (expandTarget?: string): Promise<void> => {
+      const { currentFolderPath, fileTree, workspaceFolders, workspaceTrees } = get();
+      if (!currentFolderPath || !window.xivig?.readDir) return;
 
-      const items: FileItem[] = [];
-      for (const entry of res.items) {
-        const entryNorm = norm(entry.path);
-        const isExpanded = entry.isDirectory && expandedPaths.has(entryNorm);
-        let children: FileItem[] | undefined = undefined;
+      const norm = (p: string) => p.replace(/\\/g, '/');
 
-        if (entry.isDirectory) {
-          if (isExpanded) {
-            children = await loadDirectoryChildren(entry.path);
-          } else {
-            children = [];
+      // 1. Collect all expanded paths across primary and multi-root trees
+      const expandedPaths = new Set<string>();
+      const walkCollect = (items: FileItem[]) => {
+        for (const item of items) {
+          if (item.isDirectory && item.isExpanded) {
+            expandedPaths.add(norm(item.path));
+            if (item.children) {
+              walkCollect(item.children);
+            }
           }
         }
-
-        items.push({
-          id: entry.path,
-          name: entry.name,
-          path: entry.path,
-          isDirectory: entry.isDirectory,
-          extension: entry.name.includes('.') ? entry.name.split('.').pop() : undefined,
-          isExpanded,
-          children,
-        });
+      };
+      walkCollect(fileTree);
+      for (const tree of Object.values(workspaceTrees)) {
+        walkCollect(tree);
       }
 
-      items.sort((a, b) => {
-        if (a.isDirectory && !b.isDirectory) return -1;
-        if (!a.isDirectory && b.isDirectory) return 1;
-        return a.name.localeCompare(b.name);
+      // 2. Automatically expand ancestor directories leading to expandTarget
+      if (expandTarget) {
+        const rootsToCheck = workspaceFolders.length > 0
+          ? workspaceFolders.map((w) => w.path)
+          : [currentFolderPath];
+        const normTarget = norm(expandTarget).replace(/\/+$/, '');
+        for (const rootPath of rootsToCheck) {
+          const normCurrent = norm(rootPath).replace(/\/+$/, '');
+          if (normTarget.startsWith(normCurrent)) {
+            const relative = normTarget.slice(normCurrent.length).replace(/^\/+/, '');
+            const segments = relative.split('/').filter(Boolean);
+            let curr = normCurrent;
+            for (let i = 0; i < segments.length; i++) {
+              curr = `${curr}/${segments[i]}`;
+              expandedPaths.add(curr);
+            }
+          }
+        }
+      }
+
+      // 3. Concurrently load file tree preserving expanded state
+      const loadDirectoryChildren = async (dirPath: string): Promise<FileItem[]> => {
+        if (!window.xivig?.readDir) return [];
+        const res = await window.xivig.readDir(dirPath);
+        if (!res.success || !res.items) return [];
+
+        const items = await Promise.all(
+          res.items.map(async (entry): Promise<FileItem> => {
+            const entryNorm = norm(entry.path);
+            const isExpanded = entry.isDirectory && expandedPaths.has(entryNorm);
+            let children: FileItem[] | undefined = undefined;
+
+            if (entry.isDirectory) {
+              children = isExpanded ? await loadDirectoryChildren(entry.path) : [];
+            }
+
+            return {
+              id: entry.path,
+              name: entry.name,
+              path: entry.path,
+              isDirectory: entry.isDirectory,
+              extension: entry.name.includes('.') ? entry.name.split('.').pop() : undefined,
+              isExpanded,
+              children,
+            };
+          })
+        );
+
+        items.sort(compareFileItems);
+        return items;
+      };
+
+      const extraRoots = workspaceFolders
+        .map((w) => w.path)
+        .filter((p) => normPath(p) !== normPath(currentFolderPath));
+
+      const [updatedTree, ...extraTrees] = await Promise.all([
+        loadDirectoryChildren(currentFolderPath),
+        ...extraRoots.map((root) => loadDirectoryChildren(root)),
+      ]);
+
+      const nextTrees: Record<string, FileItem[]> = {
+        [currentFolderPath]: updatedTree,
+      };
+      extraRoots.forEach((root, idx) => {
+        nextTrees[root] = extraTrees[idx];
       });
 
-      return items;
+      set({ fileTree: updatedTree, workspaceTrees: nextTrees });
+      get().loadGitStatus();
     };
 
-    const updatedTree = await loadDirectoryChildren(currentFolderPath);
-    set({ fileTree: updatedTree });
-    get().loadGitStatus();
+    refreshInFlight = runRefresh(targetPathToExpand).finally(() => {
+      refreshInFlight = null;
+      if (pendingRefreshTarget) {
+        const nextTarget = pendingRefreshTarget;
+        pendingRefreshTarget = undefined;
+        get().refreshCurrentFolder(nextTarget);
+      }
+    });
+
+    return refreshInFlight;
   },
 
-  setCurrentFolder: (folderPath, rawItems) => {
+  setCurrentFolder: (folderPath, rawItems, options) => {
     const folderName = folderPath.split(/[/\\]/).filter(Boolean).pop() || folderPath;
-    const items: FileItem[] = rawItems
-      .map((item) => ({
-        id: item.path,
-        name: item.name,
-        path: item.path,
-        isDirectory: item.isDirectory,
-        extension: item.name.includes('.') ? item.name.split('.').pop() : undefined,
-        isExpanded: false,
-        children: item.isDirectory ? [] : undefined,
-      }))
-      .sort((a, b) => {
-        if (a.isDirectory && !b.isDirectory) return -1;
-        if (!a.isDirectory && b.isDirectory) return 1;
-        return a.name.localeCompare(b.name);
-      });
+    const items = mapRawEntriesToFileItems(rawItems);
 
-    set({
+    set((state) => ({
       currentFolderPath: folderPath,
       currentFolderName: folderName,
       fileTree: items,
+      workspaceTrees: options?.resetMultiRoot
+        ? { [folderPath]: items }
+        : { ...state.workspaceTrees, [folderPath]: items },
+      ...(options?.resetMultiRoot
+        ? {
+            workspaceFolders: [{ path: folderPath, name: folderName }],
+            currentWorkspaceFile: null,
+            isWorkspaceUntitled: false,
+          }
+        : {}),
       activeSidebarView: 'explorer',
       isSidebarOpen: true,
-    });
+    }));
 
     get().loadRecentHistory();
     get().loadGitStatus();
@@ -595,7 +769,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       const hasProjectDoc = currentDocs.some((d) => d.path && (d.path.startsWith(folderPath) || d.path.includes(folderName)));
 
       if (!hasProjectDoc) {
-        const filesOnly = items.filter((i) => !i.isDirectory);
+        const filesOnly = items.filter((i) => !i.isDirectory && !NON_PREVIEWABLE_BINARY_EXT.test(i.name));
         if (filesOnly.length > 0) {
           const preferredNames = [
             'index.html',
@@ -641,35 +815,43 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   toggleFolderExpanded: (itemPath) => {
-    const updateRecursive = (items: FileItem[]): FileItem[] => {
-      return items.map((item) => {
-        if (item.path === itemPath && item.isDirectory) {
-          return { ...item, isExpanded: !item.isExpanded };
-        }
-        if (item.children) {
-          return { ...item, children: updateRecursive(item.children) };
-        }
-        return item;
-      });
-    };
+    set((state) => {
+      const toggleFn = (item: FileItem): FileItem => ({ ...item, isExpanded: !item.isExpanded });
+      const primaryRes = updateTreeNode(state.fileTree, itemPath, toggleFn);
 
-    set({ fileTree: updateRecursive(get().fileTree) });
+      let treesChanged = false;
+      const nextTrees: Record<string, FileItem[]> = {};
+      for (const [k, tree] of Object.entries(state.workspaceTrees)) {
+        const res = updateTreeNode(tree, itemPath, toggleFn);
+        if (res.changed) treesChanged = true;
+        nextTrees[k] = res.items;
+      }
+
+      return {
+        fileTree: primaryRes.items,
+        workspaceTrees: treesChanged ? nextTrees : state.workspaceTrees,
+      };
+    });
   },
 
   setFolderChildren: (folderPath, children) => {
-    const updateRecursive = (items: FileItem[]): FileItem[] => {
-      return items.map((item) => {
-        if (item.path === folderPath) {
-          return { ...item, children, isExpanded: true };
-        }
-        if (item.children) {
-          return { ...item, children: updateRecursive(item.children) };
-        }
-        return item;
-      });
-    };
+    set((state) => {
+      const setChildrenFn = (item: FileItem): FileItem => ({ ...item, children, isExpanded: true });
+      const primaryRes = updateTreeNode(state.fileTree, folderPath, setChildrenFn);
 
-    set({ fileTree: updateRecursive(get().fileTree) });
+      let treesChanged = false;
+      const nextTrees: Record<string, FileItem[]> = {};
+      for (const [k, tree] of Object.entries(state.workspaceTrees)) {
+        const res = updateTreeNode(tree, folderPath, setChildrenFn);
+        if (res.changed) treesChanged = true;
+        nextTrees[k] = res.items;
+      }
+
+      return {
+        fileTree: primaryRes.items,
+        workspaceTrees: treesChanged ? nextTrees : state.workspaceTrees,
+      };
+    });
   },
 
   setActiveSidebarView: (view) => {

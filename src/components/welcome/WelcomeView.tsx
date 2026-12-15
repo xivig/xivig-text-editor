@@ -28,7 +28,7 @@ import pkg from '../../../package.json';
 
 export const WelcomeView: React.FC = () => {
   const [viewMode, setViewMode] = useState<'modern' | 'markdown'>('modern');
-  const [appVersion, setAppVersion] = useState(pkg.version || '2.0.9');
+  const [appVersion, setAppVersion] = useState(pkg.version || '2.1.0');
 
   const settings = useSettingsStore((state) => state.settings);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
@@ -73,7 +73,7 @@ export const WelcomeView: React.FC = () => {
     if (window.xivig?.openFolderDialog) {
       const res = await window.xivig.openFolderDialog();
       if (!res.canceled && res.folderPath && res.files) {
-        setCurrentFolder(res.folderPath, res.files);
+        setCurrentFolder(res.folderPath, res.files, { resetMultiRoot: true });
       }
     }
   };

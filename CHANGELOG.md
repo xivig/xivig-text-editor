@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.1.0] - 2026-12-15 — *Release 2.1.0: Blazing-Fast Project Folder Loading, Multi-Root Explorer & Drag-and-Drop to Side*
+
+### ⚡ Project Folder & Workspace Performance
+* **Eliminated Project Folder Open/Add Hangs**: Replaced unsupported Chokidar v5 glob `ignored` strings in `electron/main/watcher/index.ts` with a fast path-segment predicate (`shouldIgnoreWatchPath`) that skips `node_modules`, `.git`, `dist`, `dist-electron`, `.venv`, `__pycache__`, `target`, and cache directories before traversal, and deferred watcher startup asynchronously via `setImmediate` with multi-root support (`addWorkspaceWatch`).
+* **Concurrent Git Status with Timeouts**: Updated `electron/main/git/index.ts` to run `git branch --show-current` and `git status --porcelain` concurrently with bounded timeouts (`4000ms`) and `4MB` buffers.
+* **Faster Explorer Rendering & Multi-Root Tree**: Added `workspaceTrees` and preloaded-entry support to `addWorkspaceFolder` in `src/stores/fileStore.ts`, switched folder sorting to `Intl.Collator`, parallelized expanded-directory refreshes with in-flight coalescing, and replaced per-row `gitChanges.find()` scans in `Sidebar.tsx` with an O(1) lookup map.
+
+### 🖱️ Drag & Drop File / Folder to Sidebar & Side Split
+* **Electron 45 Path Resolution & Batched IPC**: Exposed `webUtils.getPathForFile` via `window.xivig.getPathForFile` in `electron/preload/index.ts` and added a parallelized `fs:openDroppedPaths` IPC endpoint in `electron/main/index.ts` that inspects, authorizes, and reads dropped files and folders in one batch.
+* **Sidebar & Split-to-Side Drop Zones**: Dropping OS files or folders onto the Explorer sidebar opens or adds project folders to the multi-root workspace; dropping OS files, draggable Explorer items, or tabs onto the right/bottom side drop zone of the editor opens them directly in side-by-side split view (`src/utils/dropHandler.ts`, `src/app/App.tsx`, `src/components/sidebar/Sidebar.tsx`, `src/components/tabs/TabBar.tsx`).
+
+---
+
 ## [2.0.9] - 2026-12-15 — *Release 2.0.9: Non-Hijacking Windows File Associations & Registry Repair*
 
 ### 🪟 Windows Installer & File Association Fix

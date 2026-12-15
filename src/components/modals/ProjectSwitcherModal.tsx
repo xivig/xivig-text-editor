@@ -21,9 +21,9 @@ export const ProjectSwitcherModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
   const handleOpenFolder = async () => {
     if (window.xivig?.openFolderDialog) {
-      const res = await window.xivig.openFolderDialog();
+      const res = await window.xivig.openFolderDialog({ addToWorkspace: true });
       if (!res.canceled && res.folderPath) {
-        addWorkspaceFolder(res.folderPath);
+        await addWorkspaceFolder(res.folderPath, res.files);
         onClose();
       }
     }

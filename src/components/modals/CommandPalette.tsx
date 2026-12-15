@@ -127,7 +127,7 @@ export const CommandPalette: React.FC = () => {
     if (window.xivig?.openFolderDialog) {
       const res = await window.xivig.openFolderDialog();
       if (!res.canceled && res.folderPath && res.files) {
-        setCurrentFolder(res.folderPath, res.files);
+        setCurrentFolder(res.folderPath, res.files, { resetMultiRoot: true });
       }
     }
   };

@@ -57,12 +57,13 @@ export async function getGitStatus(winId: number, cwd: string): Promise<GitStatu
   }
 
   try {
-    // Check current branch
-    const { stdout: branchOut } = await execFileAsync('git', ['branch', '--show-current'], { cwd: safeCwd });
+    const gitOpts = { cwd: safeCwd, timeout: 4000, maxBuffer: 4 * 1024 * 1024 };
+    // Run branch and status concurrently with bounded timeout/buffer so large repos never hang
+    const [{ stdout: branchOut }, { stdout: statusOut }] = await Promise.all([
+      execFileAsync('git', ['branch', '--show-current'], gitOpts),
+      execFileAsync('git', ['status', '--porcelain'], gitOpts),
+    ]);
     const branch = branchOut.trim() || 'detached';
-
-    // Check porcelain status
-    const { stdout: statusOut } = await execFileAsync('git', ['status', '--porcelain'], { cwd: safeCwd });
     const lines = statusOut.split('\n').filter(Boolean);
 
     const changes: GitFileChange[] = lines.map((line) => {

@@ -621,7 +621,7 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
     if (window.xivig?.openFolderDialog) {
       const res = await window.xivig.openFolderDialog();
       if (!res.canceled && res.folderPath && res.files) {
-        useFileStore.getState().setCurrentFolder(res.folderPath, res.files);
+        useFileStore.getState().setCurrentFolder(res.folderPath, res.files, { resetMultiRoot: true });
       }
     }
   };

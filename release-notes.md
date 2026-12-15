@@ -2,7 +2,19 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.0.9**!
+We are thrilled to announce **XivCode v2.1.0**!
+
+## 🚀 What's New in v2.1.0
+
+### ⚡ Blazing-Fast Project Folder Loading & Multi-Root Explorer
+- **Instant Project Folder Opening & Adding**: Fixed a Chokidar v5 watcher hang where glob-style ignore patterns did not skip `node_modules` or `.git`, causing large projects to freeze when adding folders. Watcher initialization now uses a fast segment predicate and runs non-blockingly off the IPC path.
+- **Multi-Root Workspace Explorer**: Adding additional folders (`File → Add Folder to Workspace...`, Project Switcher, or drag-and-drop) now reuses preloaded directory entries, displays every root folder in the Explorer sidebar, and refreshes expanded directories concurrently with O(1) Git status lookups and bounded Git command timeouts.
+
+### 🖱️ Drag & Drop Files and Folders to the Side
+- **Electron 45 Drag-and-Drop Fixed**: Migrated path extraction to Electron's `webUtils.getPathForFile` and added a single batched `fs:openDroppedPaths` IPC handler for instant multi-file and folder drops.
+- **Drop onto Sidebar or Editor Side Split**: Drop folders or files onto the Explorer sidebar to open or add them to your workspace, or drag OS files, Explorer items, or tabs onto the side of the editor to open them immediately in split view.
+
+---
 
 ## 🚀 What's New in v2.0.9
 

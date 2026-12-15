@@ -34,6 +34,11 @@ import { DebugPanel } from '../debug/DebugPanel';
 import { WebToolkitPanel } from '../webToolkit/WebToolkitPanel';
 import { AiAssistantPanel } from '../ai/AiAssistantPanel';
 import { FileContextMenu, ContextMenuTarget } from '../common/FileContextMenu';
+import {
+  handleDropTransfer,
+  isSupportedDragPayload,
+  XIVIG_FILE_MIME,
+} from '../../utils/dropHandler';
 
 function filterFileTree(items: FileItem[], query: string): FileItem[] {
   if (!query.trim()) return items;
@@ -68,6 +73,9 @@ export const Sidebar: React.FC = () => {
   const currentFolderName = useFileStore((state) => state.currentFolderName);
   const currentFolderPath = useFileStore((state) => state.currentFolderPath);
   const fileTree = useFileStore((state) => state.fileTree);
+  const workspaceFolders = useFileStore((state) => state.workspaceFolders);
+  const workspaceTrees = useFileStore((state) => state.workspaceTrees);
+  const removeWorkspaceFolder = useFileStore((state) => state.removeWorkspaceFolder);
   const recentWorkspaces = useFileStore((state) => state.recentWorkspaces);
   const recentFiles = useFileStore((state) => state.recentFiles);
   const setCurrentFolder = useFileStore((state) => state.setCurrentFolder);
@@ -119,6 +127,9 @@ export const Sidebar: React.FC = () => {
   } | null>(null);
   const [renameTarget, setRenameTarget] = useState<ContextMenuTarget | null>(null);
   const [renameInput, setRenameInput] = useState('');
+  const [isDragOverSidebar, setIsDragOverSidebar] = useState(false);
+  const [collapsedRoots, setCollapsedRoots] = useState<Record<string, boolean>>({});
+  const dragCounterRef = React.useRef(0);
 
   useEffect(() => {
     if (activeView === 'git' && isGitRepo) {
@@ -130,13 +141,28 @@ export const Sidebar: React.FC = () => {
     return filterFileTree(fileTree, fileFilterQuery);
   }, [fileTree, fileFilterQuery]);
 
+  // O(1) lookup map for Git status badges instead of O(N*M) scan per render
+  const gitChangeByPath = useMemo(() => {
+    const map = new Map<string, (typeof gitChanges)[number]>();
+    if (!gitChanges.length) return map;
+    const normRoot = currentFolderPath ? currentFolderPath.replace(/\\/g, '/').replace(/\/+$/, '') : '';
+    for (const change of gitChanges) {
+      const relNorm = change.path.replace(/\\/g, '/').replace(/^\/+/, '');
+      if (normRoot) {
+        map.set(`${normRoot}/${relNorm}`.toLowerCase(), change);
+      }
+      map.set(relNorm.toLowerCase(), change);
+    }
+    return map;
+  }, [gitChanges, currentFolderPath]);
+
   if (!isSidebarOpen) return null;
 
   const handleOpenFolderDialog = async () => {
     if (window.xivig?.openFolderDialog) {
       const res = await window.xivig.openFolderDialog();
       if (!res.canceled && res.folderPath && res.files) {
-        setCurrentFolder(res.folderPath, res.files);
+        setCurrentFolder(res.folderPath, res.files, { resetMultiRoot: true });
       }
     }
   };
@@ -279,6 +305,15 @@ export const Sidebar: React.FC = () => {
       return (
         <div key={item.path} className="tree-row-wrapper" style={{ position: 'relative' }}>
           <div
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData(
+                XIVIG_FILE_MIME,
+                JSON.stringify({ path: item.path, name: item.name, isDirectory: item.isDirectory })
+              );
+              e.dataTransfer.setData('text/plain', item.path);
+              e.dataTransfer.effectAllowed = 'copyMove';
+            }}
             onClick={() => handleFileClick(item)}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -324,11 +359,9 @@ export const Sidebar: React.FC = () => {
             )}
             <span style={itemNameStyle}>{item.name}</span>
 
-            {/* Git status badge */}
-            {!item.isDirectory && (() => {
-              const change = gitChanges.find((c) =>
-                item.path.endsWith(c.path.replace(/\//g, '\\')) || item.path.endsWith(c.path) || c.path.endsWith(item.name)
-              );
+            {/* Git status badge (O(1) lookup) */}
+            {!item.isDirectory && gitChangeByPath.size > 0 && (() => {
+              const change = gitChangeByPath.get(item.path.replace(/\\/g, '/').toLowerCase());
               if (!change) return null;
               const color = change.status === 'M' ? '#e6ad45' : change.status === 'D' ? '#ef6464' : '#35b779';
               return (
@@ -432,8 +465,58 @@ export const Sidebar: React.FC = () => {
     });
   };
 
+  const handleSidebarDragEnter = (e: React.DragEvent<HTMLElement>) => {
+    if (!isSupportedDragPayload(e.dataTransfer)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current += 1;
+    setIsDragOverSidebar(true);
+  };
+
+  const handleSidebarDragOver = (e: React.DragEvent<HTMLElement>) => {
+    if (!isSupportedDragPayload(e.dataTransfer)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleSidebarDragLeave = (e: React.DragEvent<HTMLElement>) => {
+    if (!isDragOverSidebar) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+    if (dragCounterRef.current === 0) {
+      setIsDragOverSidebar(false);
+    }
+  };
+
+  const handleSidebarDrop = async (e: React.DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current = 0;
+    setIsDragOverSidebar(false);
+    await handleDropTransfer(e.dataTransfer, 'sidebar');
+  };
+
   return (
-    <aside style={sidebarContainerStyle}>
+    <aside
+      data-testid="sidebar-dropzone"
+      onDragEnter={handleSidebarDragEnter}
+      onDragOver={handleSidebarDragOver}
+      onDragLeave={handleSidebarDragLeave}
+      onDrop={handleSidebarDrop}
+      style={{
+        ...sidebarContainerStyle,
+        position: 'relative',
+      }}
+    >
+      {isDragOverSidebar && (
+        <div style={sidebarDropOverlayStyle}>
+          <div style={sidebarDropBadgeStyle}>
+            Drop folder to add to workspace or file to open
+          </div>
+        </div>
+      )}
       {/* Header */}
       <div style={sidebarHeaderStyle}>
         <span style={sidebarTitleStyle}>
@@ -585,7 +668,64 @@ export const Sidebar: React.FC = () => {
       >
         {activeView === 'explorer' && (
           <>
-            {currentFolderPath ? (
+            {workspaceFolders.length > 1 ? (
+              <div>
+                {workspaceFolders.map((wf) => {
+                  const isPrimary = currentFolderPath === wf.path;
+                  const rawRootTree = isPrimary ? fileTree : workspaceTrees[wf.path] || [];
+                  const filteredRootTree = filterFileTree(rawRootTree, fileFilterQuery);
+                  const isCollapsed = Boolean(collapsedRoots[wf.path]);
+                  return (
+                    <div key={wf.path} style={{ marginBottom: '4px' }}>
+                      <div
+                        style={{ ...projectTitleSectionStyle, justifyContent: 'space-between' }}
+                        onClick={() =>
+                          setCollapsedRoots((prev) => ({ ...prev, [wf.path]: !prev[wf.path] }))
+                        }
+                        title={wf.path}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: 1 }}>
+                          {isCollapsed ? (
+                            <ChevronRight size={13} style={{ marginRight: '4px', flexShrink: 0 }} />
+                          ) : (
+                            <ChevronDown size={13} style={{ marginRight: '4px', flexShrink: 0 }} />
+                          )}
+                          <span style={{ ...projectNameStyle, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {wf.name}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeWorkspaceFolder(wf.path);
+                          }}
+                          title={`Remove ${wf.name} from workspace`}
+                          style={{
+                            ...actionBtnStyle,
+                            padding: '2px',
+                            opacity: 0.7,
+                          }}
+                        >
+                          <X size={11} />
+                        </button>
+                      </div>
+                      {!isCollapsed && (
+                        <div style={{ marginTop: '2px' }}>
+                          {filteredRootTree.length > 0 ? (
+                            renderTree(filteredRootTree)
+                          ) : (
+                            <div style={emptyTreeNoticeStyle}>
+                              {fileFilterQuery ? 'No matching files found' : 'Folder is empty'}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : currentFolderPath ? (
               <div>
                 <div style={projectTitleSectionStyle}>
                   <ChevronDown size={13} style={{ marginRight: '4px' }} />
@@ -1178,6 +1318,32 @@ const sidebarContainerStyle: React.CSSProperties = {
   flexDirection: 'column',
   userSelect: 'none',
   overflow: 'hidden',
+};
+
+const sidebarDropOverlayStyle: React.CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  zIndex: 50,
+  backgroundColor: 'rgba(108, 140, 255, 0.12)',
+  border: '2px dashed var(--xivig-accent, #6c8cff)',
+  borderRadius: '4px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '16px',
+  pointerEvents: 'none',
+};
+
+const sidebarDropBadgeStyle: React.CSSProperties = {
+  backgroundColor: 'rgba(20, 22, 29, 0.92)',
+  border: '1px solid var(--xivig-accent, #6c8cff)',
+  color: '#ffffff',
+  fontSize: '12px',
+  fontWeight: 600,
+  padding: '8px 12px',
+  borderRadius: '6px',
+  textAlign: 'center',
+  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
 };
 
 const sidebarHeaderStyle: React.CSSProperties = {

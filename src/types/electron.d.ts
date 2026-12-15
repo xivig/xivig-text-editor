@@ -73,10 +73,23 @@ export interface UpdateCheckResult {
   error?: string;
 }
 
+export interface DroppedPathItem {
+  success: boolean;
+  type?: 'file' | 'folder';
+  path: string;
+  name?: string;
+  content?: string;
+  isBinary?: boolean;
+  files?: Array<{ path: string; name: string; isDirectory: boolean }>;
+  error?: string;
+}
+
 export interface XivigAPI {
   // File operations
   openFileDialog: () => Promise<{ canceled: boolean; filePath?: string; content?: string; name?: string; isBinary?: boolean }>;
-  openFolderDialog: () => Promise<{ canceled: boolean; folderPath?: string; files?: Array<{ path: string; name: string; isDirectory: boolean }> }>;
+  openFolderDialog: (options?: { addToWorkspace?: boolean }) => Promise<{ canceled: boolean; folderPath?: string; files?: Array<{ path: string; name: string; isDirectory: boolean }> }>;
+  openDroppedPaths?: (paths: string[]) => Promise<{ success: boolean; items: DroppedPathItem[] }>;
+  getPathForFile?: (file: File) => string;
   openWorkspaceFileDialog?: () => Promise<{ canceled: boolean; filePath?: string; content?: string; name?: string; isBinary?: boolean }>;
   saveFile: (filePath: string, content: string) => Promise<{ success: boolean; error?: string }>;
   saveFileDialog: (defaultName?: string, content?: string) => Promise<{ canceled: boolean; filePath?: string }>;

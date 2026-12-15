@@ -6,6 +6,7 @@ import { FileIcon } from '../common/FileIcon';
 import { FileContextMenu, ContextMenuTarget } from '../common/FileContextMenu';
 import { DirtyCloseModal } from '../modals/DirtyCloseModal';
 import { useUIStore } from '../../stores/uiStore';
+import { XIVIG_TAB_MIME } from '../../utils/dropHandler';
 
 interface TabBarProps {
   pane?: 'primary' | 'secondary';
@@ -126,14 +127,16 @@ export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
               draggable
               onDragStart={(e) => {
                 setDraggedTabId(doc.id);
+                e.dataTransfer.setData(XIVIG_TAB_MIME, doc.id);
                 e.dataTransfer.setData('text/plain', doc.id);
-                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.effectAllowed = 'copyMove';
               }}
               onDragEnd={() => {
                 setDraggedTabId(null);
                 setDropTargetTabId(null);
               }}
               onDragOver={(e) => {
+                if (e.dataTransfer.types.includes('Files')) return;
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'move';
                 if (dropTargetTabId !== doc.id) {
@@ -146,8 +149,12 @@ export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
                 }
               }}
               onDrop={(e) => {
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                  return;
+                }
                 e.preventDefault();
-                const sourceId = e.dataTransfer.getData('text/plain') || draggedTabId;
+                e.stopPropagation();
+                const sourceId = e.dataTransfer.getData(XIVIG_TAB_MIME) || e.dataTransfer.getData('text/plain') || draggedTabId;
                 if (sourceId && sourceId !== doc.id) {
                   reorderTabs(sourceId, doc.id);
                 }

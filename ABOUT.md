@@ -8,7 +8,7 @@
 
 ### Application Information
 - **Application Name**: XivCode
-- **Release Version**: Release 2.0.9 (Build 2.0.9)
+- **Release Version**: Release 2.1.0 (Build 2.1.0)
 - **Tagline**: The Ultimate Developer Workspace
 - **Release Credits**: **Bandhu**
 - **Documentation & Source**: [https://github.com/xivig/xivig-text-editor](https://github.com/xivig/xivig-text-editor)
