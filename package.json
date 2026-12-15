@@ -1,6 +1,6 @@
 {
   "name": "xivig-text-editor",
-  "version": "2.0.8",
+  "version": "2.0.9",
   "productName": "XivCode",
   "private": true,
   "description": "⚡ XivCode 2.0 - The Ultimate Developer Workspace. Ultra-fast, keyboard-first desktop code editor built for professional developers.",
@@ -79,42 +79,6 @@
       "shortcutName": "XivCode",
       "include": "build/installer.nsh"
     },
-    "fileAssociations": [
-      {
-        "ext": [
-          "txt",
-          "md",
-          "json",
-          "js",
-          "ts",
-          "tsx",
-          "jsx",
-          "html",
-          "htm",
-          "css",
-          "scss",
-          "py",
-          "java",
-          "kt",
-          "c",
-          "cpp",
-          "h",
-          "hpp",
-          "php",
-          "rs",
-          "go",
-          "sql",
-          "xml",
-          "yaml",
-          "yml",
-          "ini",
-          "conf"
-        ],
-        "name": "Source File",
-        "description": "Code and text file editable with XivCode",
-        "role": "Editor"
-      }
-    ],
     "linux": {
       "maintainer": "Bandhu <dev@xivig.com>",
       "executableName": "xivcode",
@@ -167,6 +131,43 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "x64ArchFiles": "**/node-pty/**",
+      "fileAssociations": [
+        {
+          "ext": [
+            "txt",
+            "md",
+            "json",
+            "js",
+            "ts",
+            "tsx",
+            "jsx",
+            "html",
+            "htm",
+            "css",
+            "scss",
+            "py",
+            "java",
+            "kt",
+            "c",
+            "cpp",
+            "h",
+            "hpp",
+            "php",
+            "rs",
+            "go",
+            "sql",
+            "xml",
+            "yaml",
+            "yml",
+            "ini",
+            "conf"
+          ],
+          "name": "XivCode Source File",
+          "description": "Code and text file editable with XivCode",
+          "role": "Editor",
+          "rank": "Alternate"
+        }
+      ],
       "target": [
         {
           "target": "dmg",

@@ -54,27 +54,43 @@ describe('Windows Explorer "Open with" & In-Place Update Pipeline', () => {
       expect(content).toContain('RMDir /r $INSTDIR');
     });
 
-    it('ensures package.json includes build/installer.nsh and disables app data deletion on uninstall', () => {
+    it('ensures package.json does not hijack Windows fileAssociations and configures safe macOS associations', () => {
       const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
       expect(pkg.build?.nsis?.include).toBe('build/installer.nsh');
       expect(pkg.build?.nsis?.deleteAppDataOnUninstall).toBe(false);
       expect(pkg.build?.nsis?.differentialPackage).toBe(true);
-      expect(pkg.build?.fileAssociations).toBeDefined();
-      expect(pkg.build?.fileAssociations.length).toBeGreaterThan(0);
 
-      const associatedExts = pkg.build.fileAssociations.flatMap((entry: { ext: string[] }) => entry.ext);
+      // Top-level / Windows fileAssociations must be absent so NSIS never overwrites default handlers
+      expect(pkg.build?.fileAssociations).toBeUndefined();
+      expect(pkg.build?.win?.fileAssociations).toBeUndefined();
+
+      // macOS keeps non-hijacking Alternate rank associations without script extensions
+      const macAssocs = pkg.build?.mac?.fileAssociations;
+      expect(macAssocs).toBeDefined();
+      expect(macAssocs.length).toBeGreaterThan(0);
+      for (const entry of macAssocs) {
+        expect(entry.rank).toBe('Alternate');
+      }
+
+      const associatedExts = macAssocs.flatMap((entry: { ext: string[] }) => entry.ext);
       for (const scriptExt of ['bat', 'cmd', 'sh', 'ps1']) {
         expect(associatedExts).not.toContain(scriptExt);
       }
     });
 
-    it('restores native Windows script associations in build/installer.nsh on install and uninstall', () => {
+    it('cleans up legacy Source File associations and registers non-destructive Open With entries in build/installer.nsh', () => {
       const content = fs.readFileSync(installerNshPath, 'utf-8');
-      expect(content).toContain('!macro _xivcodeRestoreScriptAssoc');
-      expect(content).toContain('!insertmacro _xivcodeRestoreScriptAssoc "bat" "batfile"');
-      expect(content).toContain('!insertmacro _xivcodeRestoreScriptAssoc "cmd" "cmdfile"');
-      expect(content).toContain('!insertmacro _xivcodeRestoreScriptAssoc "sh" ""');
-      expect(content).toContain('!insertmacro _xivcodeRestoreScriptAssoc "ps1" "Microsoft.PowerShellScript.1"');
+      expect(content).toContain('!macro _xivcodeRestoreLegacyAssoc');
+      expect(content).toContain('!macro _xivcodeCleanLegacyFileAssociations');
+      expect(content).toContain('!insertmacro _xivcodeRestoreLegacyAssoc "bat" "batfile"');
+      expect(content).toContain('!insertmacro _xivcodeRestoreLegacyAssoc "cmd" "cmdfile"');
+      expect(content).toContain('!insertmacro _xivcodeRestoreLegacyAssoc "sh" ""');
+      expect(content).toContain('!insertmacro _xivcodeRestoreLegacyAssoc "ps1" "Microsoft.PowerShellScript.1"');
+      expect(content).toContain('!insertmacro _xivcodeRestoreLegacyAssoc "txt" "txtfilelegacy"');
+      expect(content).toContain('!insertmacro _xivcodeRestoreLegacyAssoc "html" "htmlfile"');
+      expect(content).toContain('!insertmacro _xivcodeRestoreLegacyAssoc "xml" "xmlfile"');
+      expect(content).toContain('WriteRegStr SHELL_CONTEXT "Software\\Classes\\Applications\\XivCode.exe"');
+      expect(content).toContain('DeleteRegKey SHELL_CONTEXT "Software\\Classes\\Applications\\XivCode.exe"');
       expect(content).toContain('SHChangeNotify');
     });
   });

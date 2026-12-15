@@ -1134,8 +1134,8 @@ ipcMain.handle('updater:check', async (event) => {
   if (!validateIpcSender(event)) {
     return {
       updateAvailable: false,
-      currentVersion: app.getVersion() || '2.0.8',
-      latestVersion: app.getVersion() || '2.0.8',
+      currentVersion: app.getVersion() || '2.0.9',
+      latestVersion: app.getVersion() || '2.0.9',
       error: 'Unauthorized IPC invocation',
     };
   }
@@ -1173,7 +1173,7 @@ ipcMain.handle('app:info', async (event) => {
   if (!validateIpcSender(event)) return null;
   return {
     name: app.getName() || 'XivCode',
-    version: app.getVersion() || '2.0.8',
+    version: app.getVersion() || '2.0.9',
     electron: process.versions.electron,
     node: process.versions.node,
     chrome: process.versions.chrome,

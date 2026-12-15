@@ -2,7 +2,16 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.0.8**!
+We are thrilled to announce **XivCode v2.0.9**!
+
+## 🚀 What's New in v2.0.9
+
+### 🪟 Windows Default File Association Protection & Legacy Cleanup
+- **Never Resets Default Apps**: Removed Windows NSIS `fileAssociations` overrides from `package.json` so installing or updating XivCode never consumes file extensions (`.txt`, `.html`, `.json`, `.py`, `.ini`, `.xml`, etc.) or resets your existing Windows default file openings. Scoped macOS associations to `rank: "Alternate"`.
+- **Automatic Registry Repair for Previous Releases**: Installing, upgrading to, or uninstalling **XivCode 2.0.9** automatically removes stale `"Source File"` registry entries across `HKCU`, `HKLM`, `FileExts\...\OpenWithProgids`, and `UserChoice`, restores native Windows handlers (`batfile`, `cmdfile`, `Microsoft.PowerShellScript.1`, `txtfilelegacy`/`txtfile`, `htmlfile`, `xmlfile`, `inifile`), and refreshes Windows Explorer (`SHChangeNotify`).
+- **Non-Destructive "Open with XivCode" Integration**: Registers `Applications\XivCode.exe` and the right-click **Open with XivCode** Explorer menu for files, folders, and backgrounds without altering any default handler.
+
+---
 
 ## 🚀 What's New in v2.0.8
 

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.9] - 2026-12-15 — *Release 2.0.9: Non-Hijacking Windows File Associations & Registry Repair*
+
+### 🪟 Windows Installer & File Association Fix
+* **Stop Overwriting Default File Openings**: Removed top-level `build.fileAssociations` in `package.json` (and scoped `mac.fileAssociations` with `rank: "Alternate"`) so Windows NSIS builds no longer execute `APP_ASSOCIATE` / `APP_UNASSOCIATE` or overwrite default handlers across `.txt`, `.html`, `.json`, `.py`, `.ini`, `.xml`, and code extensions.
+* **Comprehensive Legacy `"Source File"` Repair**: Expanded `build/installer.nsh` (`_xivcodeRestoreLegacyAssoc`, `_xivcodeEnsureExecutableScriptAssoc`, `_xivcodeCleanLegacyProgIdKey`, `_xivcodeCleanLegacyFileAssociations`) to remove stale `"Source File"` entries from `HKCU`/`HKLM`, `Explorer\FileExts\...\OpenWithProgids`, and `UserChoice`, restore native Windows handlers (`batfile`, `cmdfile`, `Microsoft.PowerShellScript.1`, `txtfilelegacy`/`txtfile`, `htmlfile`, `xmlfile`, `inifile`), and remove XivCode's legacy `Software\Classes\Source File` ProgID on both install/upgrade and uninstall.
+* **Opt-In Explorer Integration**: Added non-destructive `Software\Classes\Applications\XivCode.exe` registration alongside the right-click **Open with XivCode** Explorer context menus and updated `electron/__tests__/openWithAndInPlaceUpdate.test.ts`.
+
+---
+
 ## [2.0.8] - 2026-12-09 — *Release 2.0.8: Windows Script Execution & Registry Repair*
 
 ### 🪟 Windows Installer & Shell Script Handling
