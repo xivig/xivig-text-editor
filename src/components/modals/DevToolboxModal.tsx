@@ -28,7 +28,7 @@ export const DevToolboxModal: React.FC<Props> = ({ isOpen, onClose, initialTab =
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // 1. JSON Tool state
-  const [jsonInput, setJsonInput] = useState('{"name":"XivCode","version":"2.2.0","features":["LSP","DAP","Formatters","WebToolkit"]}');
+  const [jsonInput, setJsonInput] = useState('{"name":"XivCode","version":"2.2.1","features":["LSP","DAP","Formatters","WebToolkit"]}');
   const [jsonError, setJsonError] = useState<string | null>(null);
 
   // 2. Regex Tool state

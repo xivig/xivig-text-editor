@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#-key-features"><img src="https://img.shields.io/badge/Release-2.2.0-6c8cff.svg" alt="Release 2.2.0" /></a>
+  <a href="#-key-features"><img src="https://img.shields.io/badge/Release-2.2.1-6c8cff.svg" alt="Release 2.2.1" /></a>
   <a href="#-automated-testing--quality-assurance"><img src="https://img.shields.io/badge/Tests-760%20Passed-success.svg" alt="Tests Passed" /></a>
   <a href="#-security-architecture--hardening"><img src="https://img.shields.io/badge/Vulnerabilities-0-brightgreen.svg" alt="0 Vulnerabilities" /></a>
   <a href="#-tech-stack--architecture"><img src="https://img.shields.io/badge/Electron-45-47848f.svg" alt="Electron 45" /></a>
@@ -66,14 +66,14 @@ Download the official release binaries for your operating system:
 
 | Platform | Format | Direct Download Link | Description |
 |---|---|---|---|
-| **Windows** | `.exe` (Installer) | [**Download Setup (v2.2.0)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.0/XivCode.Setup.2.2.0.exe) | NSIS Installer with desktop and start menu shortcuts |
-| **Windows** | `.exe` (Portable) | [**Download Portable (v2.2.0)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.0/XivCode.2.2.0.exe) | Zero-install standalone executable |
-| **macOS** | `.dmg` (Universal) | [**Download DMG (v2.2.0)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.0/XivCode-2.2.0.dmg) | macOS Disk Image (Universal: Apple Silicon & Intel) |
-| **macOS** | `.zip` (Universal) | [**Download macOS Bundle (v2.2.0)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.0/XivCode-2.2.0-mac.zip) | Native macOS `.app` bundle (Universal binary) |
-| **Linux** | `.AppImage` (x64) | [**Download AppImage (v2.2.0)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.0/XivCode-2.2.0.AppImage) | Standalone Linux x64 AppImage |
-| **Linux** | `.deb` (x64) | [**Download DEB (v2.2.0)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.0/xivcode_2.2.0_amd64.deb) | Debian / Ubuntu amd64 package |
-| **Linux** | `.tar.gz` (x64) | [**Download tar.gz (v2.2.0)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.0/XivCode-2.2.0-linux-x64.tar.gz) | Standalone Linux x64 binary archive |
-| **Linux** | `.zip` (x64) | [**Download zip (v2.2.0)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.0/XivCode-2.2.0-linux-x64.zip) | Standalone Linux x64 zip bundle |
+| **Windows** | `.exe` (Installer) | [**Download Setup (v2.2.1)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.1/XivCode.Setup.2.2.1.exe) | NSIS Installer with desktop and start menu shortcuts |
+| **Windows** | `.exe` (Portable) | [**Download Portable (v2.2.1)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.1/XivCode.2.2.1.exe) | Zero-install standalone executable |
+| **macOS** | `.dmg` (Universal) | [**Download DMG (v2.2.1)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.1/XivCode-2.2.1.dmg) | macOS Disk Image (Universal: Apple Silicon & Intel) |
+| **macOS** | `.zip` (Universal) | [**Download macOS Bundle (v2.2.1)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.1/XivCode-2.2.1-mac.zip) | Native macOS `.app` bundle (Universal binary) |
+| **Linux** | `.AppImage` (x64) | [**Download AppImage (v2.2.1)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.1/XivCode-2.2.1.AppImage) | Standalone Linux x64 AppImage |
+| **Linux** | `.deb` (x64) | [**Download DEB (v2.2.1)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.1/xivcode_2.2.1_amd64.deb) | Debian / Ubuntu amd64 package |
+| **Linux** | `.tar.gz` (x64) | [**Download tar.gz (v2.2.1)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.1/XivCode-2.2.1-linux-x64.tar.gz) | Standalone Linux x64 binary archive |
+| **Linux** | `.zip` (x64) | [**Download zip (v2.2.1)**](https://github.com/xivig/xivig-text-editor/releases/download/v2.2.1/XivCode-2.2.1-linux-x64.zip) | Standalone Linux x64 zip bundle |
 
 > **macOS Tahoe (26) / Golden Gate (27+) Note**: Universal macOS builds are ad-hoc signed when published without a paid Apple Developer ID. After dragging `XivCode.app` into `/Applications`, run `xattr -cr "/Applications/XivCode.app"` once (or right-click → **Open** / approve in **System Settings → Privacy & Security → Open Anyway**) to clear the browser quarantine flag.
 
@@ -406,17 +406,17 @@ XivCode is packaged for **Windows**, **Linux**, and **macOS**.
 
 ### Binary Types Produced
 - **Windows**:
-  - `XivCode.Setup.2.2.0.exe` (NSIS Installer with desktop/start-menu shortcuts; preserves all existing default file associations and native `.bat`/`.cmd`/`.sh`/`.ps1` execution while adding opt-in **Open with XivCode** Explorer integration)
-  - `XivCode.2.2.0.exe` (Zero-install standalone portable executable)
+  - `XivCode.Setup.2.2.1.exe` (NSIS Installer with desktop/start-menu shortcuts; preserves all existing default file associations and native `.bat`/`.cmd`/`.sh`/`.ps1` execution while adding opt-in **Open with XivCode** Explorer integration)
+  - `XivCode.2.2.1.exe` (Zero-install standalone portable executable)
   - `win-unpacked/` (Direct portable folder)
 - **Linux**:
-  - `XivCode-2.2.0.AppImage` (Universal plug-and-play Linux executable)
-  - `xivcode_2.2.0_amd64.deb` (Debian / Ubuntu amd64 package)
-  - `XivCode-2.2.0-linux-x64.tar.gz` (Standalone Linux x64 binary archive)
-  - `XivCode-2.2.0-linux-x64.zip` (Standalone Linux x64 zip bundle)
+  - `XivCode-2.2.1.AppImage` (Universal plug-and-play Linux executable)
+  - `xivcode_2.2.1_amd64.deb` (Debian / Ubuntu amd64 package)
+  - `XivCode-2.2.1-linux-x64.tar.gz` (Standalone Linux x64 binary archive)
+  - `XivCode-2.2.1-linux-x64.zip` (Standalone Linux x64 zip bundle)
 - **macOS**:
-  - `XivCode-2.2.0.dmg` (macOS Drag-and-Drop Disk Image: Universal for Apple Silicon & Intel)
-  - `XivCode-2.2.0-mac.zip` (Native macOS .app bundle: Universal binary)
+  - `XivCode-2.2.1.dmg` (macOS Drag-and-Drop Disk Image: Universal for Apple Silicon & Intel)
+  - `XivCode-2.2.1-mac.zip` (Native macOS .app bundle: Universal binary)
 
 ### 🪟 Windows File Associations & Script Execution
 XivCode never overrides or resets your existing Windows default file associations (`.txt`, `.html`, `.json`, `.py`, `.bat`, `.cmd`, `.sh`, `.ps1`, etc.). You can open any file or folder in XivCode via the right-click **Open with XivCode** Explorer menu or Windows **Open with...** dialog. Installing or uninstalling also automatically cleans up and repairs any legacy `"Source File"` registry associations left behind by earlier releases.
@@ -479,7 +479,7 @@ Automated cross-platform compilation is powered by GitHub Actions in [`.github/w
 - Builds native Windows `.exe` installers on `windows-latest`.
 - Builds universal Linux `.AppImage` and `.deb` binaries on `ubuntu-latest`.
 - Builds signed macOS `.dmg` and `.zip` binaries on `macos-latest`.
-- Automatically publishes release assets to GitHub Releases upon tagging a version (e.g. `v2.2.0`).
+- Automatically publishes release assets to GitHub Releases upon tagging a version (e.g. `v2.2.1`).
 - See the [Code Signing Guide](docs/CODE_SIGNING.md) for configuring release signing secrets.
 
 ---
@@ -487,7 +487,7 @@ Automated cross-platform compilation is powered by GitHub Actions in [`.github/w
 ## 📄 Release Information & Attributions
 
 - **App Name**: XivCode
-- **Release Version**: 2.2.0 (Build 2.2.0)
+- **Release Version**: 2.2.1 (Build 2.2.1)
 - **Tagline**: The Ultimate Developer Workspace
 - **Release Credits**: **Bandhu**
 - **Documentation & Source**: [https://github.com/xivig/xivig-text-editor](https://github.com/xivig/xivig-text-editor)

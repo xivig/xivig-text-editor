@@ -71,6 +71,45 @@ describe('Comment Language Detection', () => {
     const sqlTokens = getCommentTokens('query.sql');
     expect(sqlTokens.line).toBe('-- ');
   });
+
+  it('returns block-only comments for CSS and Markdown', () => {
+    const cssTokens = getCommentTokens('style.css');
+    expect(cssTokens.line).toBeUndefined();
+    expect(cssTokens.block).toEqual({ open: '/* ', close: ' */' });
+
+    const mdTokens = getCommentTokens('README.md');
+    expect(mdTokens.line).toBeUndefined();
+    expect(mdTokens.block).toEqual({ open: '<!-- ', close: ' -->' });
+  });
+
+  it('returns correct comment tokens for scripting, config, functional, and template languages', () => {
+    expect(getCommentTokens('build.bat').line).toBe('REM ');
+    expect(getCommentTokens('script.ps1')).toEqual({ line: '# ', block: { open: '<# ', close: ' #>' } });
+    expect(getCommentTokens('app.rb').line).toBe('# ');
+    expect(getCommentTokens('script.pl').line).toBe('# ');
+    expect(getCommentTokens('script.sh').line).toBe('# ');
+    expect(getCommentTokens('config.toml').line).toBe('# ');
+    expect(getCommentTokens('Dockerfile').line).toBe('# ');
+    expect(getCommentTokens('Makefile').line).toBe('# ');
+    expect(getCommentTokens('.gitignore').line).toBe('# ');
+    expect(getCommentTokens('.env.local').line).toBe('# ');
+    expect(getCommentTokens('settings.ini').line).toBe('; ');
+    expect(getCommentTokens('boot.asm').line).toBe('; ');
+    expect(getCommentTokens('core.clj').line).toBe('; ');
+    expect(getCommentTokens('init.lua')).toEqual({ line: '-- ', block: { open: '--[[ ', close: ' ]]' } });
+    expect(getCommentTokens('Main.hs')).toEqual({ line: '-- ', block: { open: '{- ', close: ' -}' } });
+    expect(getCommentTokens('paper.tex').line).toBe('% ');
+    expect(getCommentTokens('server.erl').line).toBe('% ');
+    expect(getCommentTokens('Module.vb').line).toBe("' ");
+    expect(getCommentTokens('main.f90').line).toBe('! ');
+    expect(getCommentTokens('view.twig').block).toEqual({ open: '{# ', close: ' #}' });
+    expect(getCommentTokens('view.hbs').block).toEqual({ open: '{{!-- ', close: ' --}}' });
+    expect(getCommentTokens('view.ejs').block).toEqual({ open: '<%# ', close: ' %>' });
+    expect(getCommentTokens('python').line).toBe('# ');
+    expect(getCommentTokens('yaml').line).toBe('# ');
+    expect(getCommentTokens('markdown').block).toEqual({ open: '<!-- ', close: ' -->' });
+    expect(getCommentTokens('css').line).toBeUndefined();
+  });
 });
 
 describe('Lorem Ipsum Generator', () => {

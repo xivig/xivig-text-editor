@@ -1017,7 +1017,7 @@ export const phpHtmlLanguage = StreamLanguage.define<HtmlPhpParserState>({
     return null;
   },
   languageData: {
-    commentTokens: { line: '//', block: { open: '<!--', close: '-->' } },
+    commentTokens: { block: { open: '<!--', close: '-->' } },
     closeBrackets: { brackets: ['(', '[', '{', '"', "'"] },
   },
 });

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.2.1] - 2026-12-19 — *Release 2.2.1: Language- & Context-Aware Comment Toggling*
+
+### 🐛 Bug Fixes
+* **Language-Aware Comment & Uncomment for All Languages**: Fixed `smartToggleLineComment` / `smartToggleBlockComment` defaulting to C++ `//` comments by removing the bogus root `line: '//'` token from `phpHtmlLanguage` in `src/components/editor/languageSupport.ts`, adding comprehensive extension/filename/language-ID comment maps in `src/utils/commentUtils.ts` (CSS block-only `/* */`, Markdown `<!-- -->`, Python/Ruby/Perl/PowerShell/Shell/YAML/TOML/Dockerfile/Makefile/`.env`/`.gitignore` `# `, SQL/Lua/Haskell/Elm/Ada/VHDL `-- `, INI/Assembly/Lisp/Clojure/Scheme `; `, LaTeX/Erlang/Prolog/MATLAB `% `, Batch `REM ` with word-boundary matching, VB `' `, Fortran `! `, and template engines like Blade/Twig/Handlebars/EJS/ERB), prioritizing manually selected `activeDoc.language` overrides and `.blade.php` compound names, and adding shebang/HTML/PHP sniffing for untitled/plain-text buffers.
+* **Embedded HTML / PHP / CSS / JS / Blade Context Detection**: Added linear `detectEmbeddedContext()` scanning so toggling comments inside `<?php ... ?>` / `@php ... @endphp`, `<style>`, `<script>`, or HTML/Blade markup always uses the matching comment syntax (`//`, `/* */`, `<!-- -->`, or `{{-- --}}`), with opening/closing `<style>`/`<script>` tag lines commented as HTML.
+* **Indentation & Selection Polish**: Aligned added line comments to minimum common indentation, handled trailing-newline selections (e.g. after `Ctrl+L`), and routed block-comment toggle on line-only languages (YAML/Shell/Batch) to line comments.
+* **Tests**: Expanded `src/__tests__/editorUtils.test.ts` with language-detection assertions across CSS, Markdown, scripting, config, functional, template languages, and language IDs.
+
+---
+
 ## [2.2.0] - 2026-12-19 — *Release 2.2.0: Blazing-Fast Startup & Typing, New Project/Find Menus, Mixed HTML+PHP, Multi-Tab Terminal & Real Encoding*
 
 ### ⚡ Blazing-Fast Startup, Typing & Rendering

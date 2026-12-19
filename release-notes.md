@@ -2,7 +2,17 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.2.0**!
+We are thrilled to announce **XivCode v2.2.1**!
+
+## 🚀 What's New in v2.2.1
+
+### 🐛 Language- & Context-Aware Comment Toggling
+- **Fixed C++ `//` Default Bug**: Comment/uncomment (`Ctrl+/` and `Ctrl+Shift+/`) now detects the exact language and embedded context instead of falling back to `//` comments.
+- **Full Multi-Language Coverage**: Proper comment tokens for HTML/XML/SVG/Markdown (`<!-- -->`), Blade (`{{-- --}}`), CSS (`/* */` block-only), SCSS/LESS (`//` & `/* */`), Python/Ruby/Perl/PowerShell/Shell/YAML/TOML/Dockerfile/Makefile/`.env`/`.gitignore` (`# `), SQL/Lua/Haskell/Elm/Ada/VHDL (`-- `), INI/Assembly/Lisp/Clojure/Scheme (`; `), LaTeX/Erlang/Prolog/MATLAB (`% `), Batch (`REM `), VB (`' `), Fortran (`! `), Twig/Jinja/Handlebars/EJS/ERB, and C-family languages.
+- **Embedded Context Awareness**: Inside `.php`, `.html`, and `.blade.php` files, comments automatically switch between HTML/Blade, PHP (`<?php`/`@php`), CSS (`<style>`), and JS (`<script>`).
+- **Untitled, Override & Selection Fixes**: Respects manually selected document languages and shebangs, aligns multi-line comments to common indentation, and ignores trailing empty lines from `Ctrl+L` selections.
+
+---
 
 ## 🚀 What's New in v2.2.0
 
