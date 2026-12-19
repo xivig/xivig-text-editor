@@ -252,11 +252,12 @@ export const App: React.FC = () => {
             (session.activeSidebarView as any) || 'explorer'
           );
 
-          if (session.workspaceFolders && session.workspaceFolders.length > 0 && window.xivig.readDir) {
+          if (session.workspaceFolders && session.workspaceFolders.length > 0 && window.xivig?.readDir) {
+            const readDir = window.xivig.readDir;
             const entries = await Promise.all(
               session.workspaceFolders.map(async (wf) => {
                 try {
-                  const res = await window.xivig.readDir(wf.path);
+                  const res = await readDir(wf.path);
                   return { wf, items: res.success && res.items ? res.items : [] };
                 } catch {
                   return { wf, items: [] as Array<{ path: string; name: string; isDirectory: boolean }> };
@@ -284,7 +285,7 @@ export const App: React.FC = () => {
               });
               useFileStore.getState().loadGitStatus();
             }
-          } else if (session.activeFolder && window.xivig.readDir) {
+          } else if (session.activeFolder && window.xivig?.readDir) {
             const res = await window.xivig.readDir(session.activeFolder);
             if (res.success && res.items) {
               setCurrentFolder(session.activeFolder, res.items, { resetMultiRoot: true });
