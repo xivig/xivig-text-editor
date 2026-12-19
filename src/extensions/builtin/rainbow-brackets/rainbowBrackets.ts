@@ -6,7 +6,7 @@ import {
   ViewUpdate,
 } from '@codemirror/view';
 import { Range } from '@codemirror/state';
-import { syntaxTree, ensureSyntaxTree } from '@codemirror/language';
+import { syntaxTree } from '@codemirror/language';
 import { RAINBOW_COLORS } from './settings';
 import './styles.css';
 
@@ -90,12 +90,15 @@ export function createRainbowDecorations(view: EditorView): DecorationSet {
   const ranges: Range<Decoration>[] = [];
   const stack: BracketStackItem[] = [];
 
-  // Scan up to viewport end + generous buffer
-  const maxScanPos = Math.min(doc.length, Math.max(view.viewport.to + 5000, 10000));
-  const tree = ensureSyntaxTree(view.state, maxScanPos, 50) || syntaxTree(view.state);
-  const hasTree = tree && tree.length > 0;
+  // Windowed, non-blocking scan around the viewport so typing at the bottom of large files stays sub-millisecond
+  const viewFrom = view.viewport.from;
+  const viewTo = view.viewport.to;
+  const scanFrom = doc.length > 80_000 ? Math.max(0, viewFrom - 8_000) : 0;
+  const scanTo = Math.min(doc.length, viewTo + 2_000);
+  const tree = syntaxTree(view.state);
+  const hasTree = tree && tree.length >= scanTo;
 
-  const text = doc.sliceString(0, maxScanPos);
+  const text = doc.sliceString(scanFrom, scanTo);
 
   let inSingleQuote = false;
   let inDoubleQuote = false;
@@ -105,6 +108,7 @@ export function createRainbowDecorations(view: EditorView): DecorationSet {
 
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
+    const absPos = scanFrom + i;
 
     // If syntax tree is available, use resolveInner on bracket candidates
     if (hasTree) {
@@ -114,7 +118,7 @@ export function createRainbowDecorations(view: EditorView): DecorationSet {
 
       // Check if candidate bracket is inside string, comment, or regex
       try {
-        const node = tree.resolveInner(i, 1);
+        const node = tree.resolveInner(absPos, 1);
         if (isIgnoredSyntaxNode(node)) {
           continue;
         }
@@ -188,8 +192,8 @@ export function createRainbowDecorations(view: EditorView): DecorationSet {
     if (OPEN_TO_CLOSE[ch]) {
       stack.push({
         char: ch,
-        from: i,
-        to: i + 1,
+        from: absPos,
+        to: absPos + 1,
         depth: stack.length % RAINBOW_COLORS.length,
       });
       continue;
@@ -208,16 +212,18 @@ export function createRainbowDecorations(view: EditorView): DecorationSet {
       if (matchIdx !== -1) {
         const opening = stack[matchIdx];
         const color = RAINBOW_COLORS[opening.depth];
-        const decoration = Decoration.mark({
-          class: `xivig-rainbow-bracket-${color}`,
-        });
+        const openVisible = opening.to >= viewFrom && opening.from <= viewTo;
+        const closeVisible = absPos + 1 >= viewFrom && absPos <= viewTo;
 
-        ranges.push(
-          decoration.range(opening.from, opening.to),
-          decoration.range(i, i + 1)
-        );
+        if (openVisible || closeVisible) {
+          const decoration = Decoration.mark({
+            class: `xivig-rainbow-bracket-${color}`,
+          });
+          if (openVisible) ranges.push(decoration.range(opening.from, opening.to));
+          if (closeVisible) ranges.push(decoration.range(absPos, absPos + 1));
+        }
 
-        stack.splice(matchIdx);
+        stack.length = matchIdx;
       }
     }
   }

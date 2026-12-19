@@ -169,12 +169,22 @@ export async function createAndOpenLinkedFile(
  * CodeMirror 6 Hover Tooltip for linked files in HTML.
  */
 export const htmlLinkedFilesTooltip = hoverTooltip(async (view, pos, side): Promise<Tooltip | null> => {
-  const docText = view.state.doc.toString();
-  const links = extractHtmlLinks(docText);
+  const line = view.state.doc.lineAt(pos);
+  // Fast exit without running regexes unless the hovered line mentions <link or <script
+  if (!/<(?:link|script)\b/i.test(line.text)) return null;
+
+  const links = extractHtmlLinks(line.text);
+  const offset = pos - line.from;
 
   // Find if cursor is hovered inside a link URL
-  const hovered = links.find((l) => pos >= l.from && pos <= l.to);
-  if (!hovered) return null;
+  const hoveredLocal = links.find((l) => offset >= l.from && offset <= l.to);
+  if (!hoveredLocal) return null;
+
+  const hovered = {
+    ...hoveredLocal,
+    from: line.from + hoveredLocal.from,
+    to: line.from + hoveredLocal.to,
+  };
 
   const currentDoc = useEditorStore.getState().getActiveDocument();
   const currentPath = currentDoc?.path || null;

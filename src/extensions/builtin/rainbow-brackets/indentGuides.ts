@@ -105,18 +105,20 @@ export function createIndentGuidesPlugin(tabSize: number = 4) {
     class {
       decorations: DecorationSet;
       currentTabSize: number;
+      lastActiveLine: number;
 
       constructor(view: EditorView) {
         this.currentTabSize = tabSize;
+        this.lastActiveLine = view.state.doc.lineAt(view.state.selection.main.head).number;
         this.decorations = createIndentGuideDecorations(view, this.currentTabSize);
       }
 
       update(update: ViewUpdate) {
-        if (
-          update.docChanged ||
-          update.viewportChanged ||
-          update.selectionSet
-        ) {
+        const nextActiveLine = update.state.doc.lineAt(update.state.selection.main.head).number;
+        const lineChanged = nextActiveLine !== this.lastActiveLine;
+        this.lastActiveLine = nextActiveLine;
+
+        if (update.docChanged || update.viewportChanged || (update.selectionSet && lineChanged)) {
           this.decorations = createIndentGuideDecorations(update.view, this.currentTabSize);
         }
       }

@@ -7,14 +7,13 @@ import { useDiagnosticsStore, DiagnosticItem } from '../../stores/diagnosticsSto
 export function createDiagnosticsLinter(docId: string, docPath: string | null, docName: string): Extension[] {
   const customLinter = linter((view: EditorView) => {
     const doc = view.state.doc;
-    const text = doc.toString();
     const diagnostics: Diagnostic[] = [];
     const ext = docName.split('.').pop()?.toLowerCase() || '';
 
-    // 1. JSON Parser validation
+    // 1. JSON Parser validation (only serialize full doc for JSON files)
     if (ext === 'json') {
       try {
-        JSON.parse(text);
+        JSON.parse(doc.toString());
       } catch (err: any) {
         let pos = 0;
         const msg: string = err.message || 'JSON Syntax Error';
@@ -49,31 +48,33 @@ export function createDiagnosticsLinter(docId: string, docPath: string | null, d
       }
     }
 
-    // 2. Syntax Tree Error Node Analysis (Lezer error nodes)
-    try {
-      const tree = syntaxTree(view.state);
-      tree.iterate({
-        enter: (node) => {
-          if (node.type.isError || node.name === '⚠') {
-            const from = Math.max(0, node.from);
-            const to = Math.max(from + 1, Math.min(doc.length, node.to));
-            const badSlice = text.slice(from, to) || 'token';
+    // 2. Syntax Tree Error Node Analysis (Lezer error nodes; skipped on huge files for responsiveness)
+    if (doc.length <= 250_000) {
+      try {
+        const tree = syntaxTree(view.state);
+        tree.iterate({
+          enter: (node) => {
+            if (node.type.isError || node.name === '⚠') {
+              const from = Math.max(0, node.from);
+              const to = Math.max(from + 1, Math.min(doc.length, node.to));
+              const badSlice = doc.sliceString(from, Math.min(to, from + 32)) || 'token';
 
-            diagnostics.push({
-              from,
-              to,
-              severity: 'error',
-              source: ext || 'syntax',
-              message: `Syntax error: Unexpected ${badSlice === '\n' ? 'newline' : `token '${badSlice}'`}`,
-            });
+              diagnostics.push({
+                from,
+                to,
+                severity: 'error',
+                source: ext || 'syntax',
+                message: `Syntax error: Unexpected ${badSlice === '\n' ? 'newline' : `token '${badSlice}'`}`,
+              });
 
-            // Cap at 25 syntax tree errors to avoid overloading view
-            if (diagnostics.length >= 25) return false;
-          }
-        },
-      });
-    } catch {
-      // ignore syntax tree traversal errors
+              // Cap at 25 syntax tree errors to avoid overloading view
+              if (diagnostics.length >= 25) return false;
+            }
+          },
+        });
+      } catch {
+        // ignore syntax tree traversal errors
+      }
     }
 
     // 3. Unclosed String / Template Literal Quick Check
@@ -136,7 +137,7 @@ export function createDiagnosticsLinter(docId: string, docPath: string | null, d
     }, 10);
 
     return diagnostics;
-  }, { delay: 350 });
+  }, { delay: 500 });
 
   return [lintGutter(), customLinter];
 }

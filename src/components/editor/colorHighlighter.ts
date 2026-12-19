@@ -494,7 +494,9 @@ function buildColorDecorations(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
 
   for (const { from, to } of view.visibleRanges) {
-    const text = view.state.sliceDoc(from, to);
+    // Cap per-range regex scan so minified / giant single-line files never stall rendering
+    const scanTo = Math.min(to, from + 20_000);
+    const text = view.state.sliceDoc(from, scanTo);
     const matches: { color: string; from: number; to: number }[] = [];
 
     // 1. Match Hex colors (#fff, #38bdf8, #1e293be6, etc.)

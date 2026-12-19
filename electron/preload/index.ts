@@ -13,11 +13,13 @@ const xivigAPI = {
     }
   },
   openWorkspaceFileDialog: () => ipcRenderer.invoke('dialog:openWorkspaceFile'),
-  saveFile: (filePath: string, content: string) => ipcRenderer.invoke('file:save', { filePath, content }),
+  saveFile: (filePath: string, content: string, encoding?: string) =>
+    ipcRenderer.invoke('file:save', { filePath, content, encoding }),
   saveFileDialog: (defaultName?: string, content?: string) => ipcRenderer.invoke('file:saveDialog', { defaultName, content }),
   saveWorkspaceFileDialog: (defaultName?: string, content?: string) =>
     ipcRenderer.invoke('dialog:saveWorkspaceDialog', { defaultName, content }),
-  readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
+  readFile: (filePath: string, encoding?: string) =>
+    ipcRenderer.invoke('file:read', encoding ? { filePath, encoding } : filePath),
   readDir: (dirPath: string) => ipcRenderer.invoke('file:readDir', dirPath),
   createFileOrFolder: (targetPath: string, isDirectory: boolean) =>
     ipcRenderer.invoke('file:create', { targetPath, isDirectory }),
@@ -60,6 +62,13 @@ const xivigAPI = {
     ipcRenderer.on('terminal:data', handler);
     return () => {
       ipcRenderer.removeListener('terminal:data', handler);
+    };
+  },
+  onTerminalDataWithId: (callback: (payload: { terminalId: string; data: string }) => void) => {
+    const handler = (_: any, payload: { terminalId: string; data: string }) => callback(payload);
+    ipcRenderer.on('terminal:data:id', handler);
+    return () => {
+      ipcRenderer.removeListener('terminal:data:id', handler);
     };
   },
 

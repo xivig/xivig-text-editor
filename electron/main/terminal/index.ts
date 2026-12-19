@@ -182,12 +182,15 @@ export function initTerminalSession(
       ptyProcess.onData((data: string) => {
         if (!win.isDestroyed()) {
           win.webContents.send('terminal:data', data);
+          win.webContents.send('terminal:data:id', { terminalId, data });
         }
       });
 
       ptyProcess.onExit(({ exitCode }: { exitCode: number }) => {
+        const msg = `\r\n[Process terminated with exit code ${exitCode}]\r\n`;
         if (!win.isDestroyed()) {
-          win.webContents.send('terminal:data', `\r\n[Process terminated with exit code ${exitCode}]\r\n`);
+          win.webContents.send('terminal:data', msg);
+          win.webContents.send('terminal:data:id', { terminalId, data: msg });
         }
         const currentWinMap = terminalsByWindow.get(winId);
         if (currentWinMap && currentWinMap.get(terminalId)?.proc === ptyProcess) {
@@ -221,20 +224,26 @@ export function initTerminalSession(
     };
 
     childProc.stdout.on('data', (data: Buffer) => {
+      const text = data.toString('utf-8');
       if (!win.isDestroyed()) {
-        win.webContents.send('terminal:data', data.toString('utf-8'));
+        win.webContents.send('terminal:data', text);
+        win.webContents.send('terminal:data:id', { terminalId, data: text });
       }
     });
 
     childProc.stderr.on('data', (data: Buffer) => {
+      const text = data.toString('utf-8');
       if (!win.isDestroyed()) {
-        win.webContents.send('terminal:data', data.toString('utf-8'));
+        win.webContents.send('terminal:data', text);
+        win.webContents.send('terminal:data:id', { terminalId, data: text });
       }
     });
 
     childProc.on('close', (code) => {
+      const msg = `\r\n[Process terminated with exit code ${code}]\r\n`;
       if (!win.isDestroyed()) {
-        win.webContents.send('terminal:data', `\r\n[Process terminated with exit code ${code}]\r\n`);
+        win.webContents.send('terminal:data', msg);
+        win.webContents.send('terminal:data:id', { terminalId, data: msg });
       }
       const currentWinMap = terminalsByWindow.get(winId);
       if (currentWinMap && currentWinMap.get(terminalId)?.proc === childProc) {
@@ -248,7 +257,9 @@ export function initTerminalSession(
   } catch (err: any) {
     console.error(`[Xivig Terminal Win-${winId}] Failed to spawn shell:`, err);
     if (!win.isDestroyed()) {
-      win.webContents.send('terminal:data', `Failed to start shell: ${err.message}\r\n`);
+      const msg = `Failed to start shell: ${err.message}\r\n`;
+      win.webContents.send('terminal:data', msg);
+      win.webContents.send('terminal:data:id', { terminalId, data: msg });
     }
     return false;
   }

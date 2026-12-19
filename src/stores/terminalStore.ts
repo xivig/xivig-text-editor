@@ -49,7 +49,8 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   searchQuery: '',
   isSearchOpen: false,
   fontSize: 13,
-  fontFamily: "'Fira Code', 'Cascadia Code', Consolas, monospace",
+  fontFamily:
+    "'MesloLGS Nerd Font', 'MesloLGM Nerd Font', 'MesloLGS Nerd Font Mono', 'MesloLGM Nerd Font Mono', 'MesloLGL Nerd Font', 'MesloLGS NF', 'MesloLGM NF', 'CaskaydiaCove Nerd Font', 'CaskaydiaCove Nerd Font Mono', 'CaskaydiaMono Nerd Font', 'JetBrainsMono Nerd Font', 'FiraCode Nerd Font', 'Hack Nerd Font', 'Symbols Nerd Font Mono', 'Cascadia Code PL', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, 'Courier New', monospace",
 
   addTab: (title, shell, cwd) => {
     const { tabs } = get();

@@ -45,13 +45,32 @@ import {
   renameSymbol,
 } from '../editor/codeIntelligence';
 import { navigationHistory } from '../../utils/navigationHistory';
-import { transposeChars, selectParentSyntax, cursorMatchingBracket, selectMatchingBracket, moveLineDown, moveLineUp } from '@codemirror/commands';
+import {
+  transposeChars,
+  selectParentSyntax,
+  cursorMatchingBracket,
+  selectMatchingBracket,
+  moveLineDown,
+  moveLineUp,
+  undo,
+  redo,
+  selectLine,
+  deleteLine,
+} from '@codemirror/commands';
+import { findNext, findPrevious, selectSelectionMatches, selectNextOccurrence } from '@codemirror/search';
+import {
+  cutEditorSelection,
+  copyEditorSelection,
+  pasteToEditor,
+  selectAllEditor,
+} from '../../utils/clipboard';
 
 export interface MenuItem {
   label: React.ReactNode;
   shortcut?: string;
   action?: () => void;
   divider?: boolean;
+  disabled?: boolean;
   children?: MenuItem[];
 }
 
@@ -82,7 +101,11 @@ export const Menubar: React.FC = () => {
   const duplicateWorkspace = useFileStore((state) => state.duplicateWorkspace);
   const clearRecentHistory = useFileStore((state) => state.clearRecentHistory);
   const currentFolderName = useFileStore((state) => state.currentFolderName);
+  const currentFolderPath = useFileStore((state) => state.currentFolderPath);
+  const currentWorkspaceFile = useFileStore((state) => state.currentWorkspaceFile);
   const workspaceFolders = useFileStore((state) => state.workspaceFolders);
+  const closeCurrentFolder = useFileStore((state) => state.closeCurrentFolder);
+  const refreshCurrentFolder = useFileStore((state) => state.refreshCurrentFolder);
   const setSplitLayout = useEditorStore((state) => state.setSplitLayout);
 
   const openSearchPanel = useUIStore((state) => state.openSearchPanel);
@@ -138,7 +161,7 @@ export const Menubar: React.FC = () => {
     const contentToSave = prepareContentForSave(activeDoc.content, activeDoc.name, activeDoc.language, view);
 
     if (activeDoc.path && window.xivig?.saveFile) {
-      const res = await window.xivig.saveFile(activeDoc.path, contentToSave);
+      const res = await window.xivig.saveFile(activeDoc.path, contentToSave, activeDoc.encoding);
       if (res.success) {
         markDocumentSaved(activeDoc.id, activeDoc.path);
       }
@@ -229,6 +252,91 @@ export const Menubar: React.FC = () => {
     }
   };
 
+  const handleCloseProject = () => {
+    const folders = useFileStore.getState().workspaceFolders;
+    for (const f of folders) {
+      window.xivig?.closeWorkspace?.(f.path)?.catch?.(() => {});
+    }
+    if (currentFolderPath) {
+      window.xivig?.closeWorkspace?.(currentFolderPath)?.catch?.(() => {});
+    }
+    closeCurrentFolder();
+  };
+
+  const handleEditProject = async () => {
+    if (!currentWorkspaceFile) return;
+    if (window.xivig?.readFile) {
+      const res = await window.xivig.readFile(currentWorkspaceFile);
+      if (res.success && res.content !== undefined) {
+        const name = currentWorkspaceFile.split(/[/\\]/).pop() || 'project.code-workspace';
+        openDocument({
+          path: currentWorkspaceFile,
+          name,
+          content: res.content,
+          language: 'json',
+        });
+      }
+    }
+  };
+
+  const handleRemoveAllFolders = () => {
+    const folders = useFileStore.getState().workspaceFolders;
+    if (folders.length === 0 && !currentFolderPath) return;
+    const confirmed = confirm('Remove all folders from the current project?');
+    if (!confirmed) return;
+    for (const f of folders) {
+      window.xivig?.closeWorkspace?.(f.path)?.catch?.(() => {});
+    }
+    if (currentFolderPath) {
+      window.xivig?.closeWorkspace?.(currentFolderPath)?.catch?.(() => {});
+    }
+    useFileStore.setState({
+      currentFolderPath: null,
+      currentFolderName: null,
+      fileTree: [],
+      workspaceFolders: [],
+      workspaceTrees: {},
+    });
+  };
+
+  const hasOpenProject = Boolean(currentFolderPath || workspaceFolders.length > 0 || currentWorkspaceFile);
+  const hasOpenFolders = Boolean(currentFolderPath || workspaceFolders.length > 0);
+
+  const recentProjectsSubmenuItems: MenuItem[] =
+    recentWorkspaces.length > 0
+      ? [
+          ...recentWorkspaces.slice(0, 10).map((w) => ({
+            label: (
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ opacity: 0.85 }}>
+                  {w.path.endsWith('.code-workspace') || w.path.endsWith('.xivig-workspace') || w.name.includes('(Workspace)')
+                    ? '📂'
+                    : '📁'}
+                </span>
+                <span>{w.name}</span>
+              </span>
+            ),
+            action: () => {
+              if (w.path.endsWith('.code-workspace') || w.path.endsWith('.xivig-workspace') || w.name.includes('(Workspace)')) {
+                openWorkspaceFromFile(w.path);
+              } else {
+                handleOpenRecentWorkspace(w.path);
+              }
+            },
+          })),
+          { divider: true, label: '' },
+          {
+            label: 'Clear Recent Projects',
+            action: () => clearRecentHistory(),
+          },
+        ]
+      : [
+          {
+            label: <span style={{ color: 'var(--xivig-text-dim)', fontStyle: 'italic' }}>No Recent Projects</span>,
+            disabled: true,
+          },
+        ];
+
   const recentSubmenuItems: MenuItem[] = [
     ...(recentWorkspaces.length > 0
       ? [
@@ -284,6 +392,7 @@ export const Menubar: React.FC = () => {
   ];
 
   const currentTheme = useSettingsStore((state) => state.settings.theme);
+  const wordWrap = useSettingsStore((state) => state.settings.wordWrap);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
 
   const isThemeActive = (themeId: string) => {
@@ -525,15 +634,53 @@ export const Menubar: React.FC = () => {
       { label: 'Exit', action: () => window.xivig?.closeWindow?.() },
     ],
     Edit: [
-      { label: 'Undo', shortcut: 'Ctrl+Z' },
-      { label: 'Redo', shortcut: 'Ctrl+Y' },
+      {
+        label: 'Undo',
+        shortcut: 'Ctrl+Z',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) {
+            undo(view);
+            view.focus();
+          }
+        },
+      },
+      {
+        label: 'Redo',
+        shortcut: 'Ctrl+Y',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) {
+            redo(view);
+            view.focus();
+          }
+        },
+      },
       { divider: true, label: '' },
-      { label: 'Cut', shortcut: 'Ctrl+X' },
-      { label: 'Copy', shortcut: 'Ctrl+C' },
-      { label: 'Paste', shortcut: 'Ctrl+V' },
-      { divider: true, label: '' },
-      { label: 'Find', shortcut: 'Ctrl+F', action: () => openSearchPanel('find') },
-      { label: 'Replace', shortcut: 'Ctrl+H', action: () => openSearchPanel('replace') },
+      {
+        label: 'Cut',
+        shortcut: 'Ctrl+X',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) cutEditorSelection(view);
+        },
+      },
+      {
+        label: 'Copy',
+        shortcut: 'Ctrl+C',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) copyEditorSelection(view);
+        },
+      },
+      {
+        label: 'Paste',
+        shortcut: 'Ctrl+V',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) pasteToEditor(view);
+        },
+      },
       { divider: true, label: '' },
       {
         label: 'Emmet: Expand Abbreviation',
@@ -608,44 +755,6 @@ export const Menubar: React.FC = () => {
       },
       { divider: true, label: '' },
       {
-        label: 'Sort Lines',
-        shortcut: 'F9',
-        action: () => {
-          const view = getActiveEditorView();
-          if (view) sortLines(false)(view);
-        },
-      },
-      {
-        label: 'Sort Lines (Case Sensitive)',
-        shortcut: 'Ctrl+F9',
-        action: () => {
-          const view = getActiveEditorView();
-          if (view) sortLines(true)(view);
-        },
-      },
-      {
-        label: 'Remove Duplicate Lines',
-        action: () => {
-          const view = getActiveEditorView();
-          if (view) removeDuplicateLinesCommand(view);
-        },
-      },
-      {
-        label: 'Reverse Selected Lines',
-        action: () => {
-          const view = getActiveEditorView();
-          if (view) reverseLinesCommand(view);
-        },
-      },
-      {
-        label: 'Trim Trailing Whitespace',
-        action: () => {
-          const view = getActiveEditorView();
-          if (view) trimTrailingWhitespaceCommand(view);
-        },
-      },
-      { divider: true, label: '' },
-      {
         label: 'Transform: UPPERCASE',
         shortcut: 'Ctrl+K Ctrl+U',
         action: () => {
@@ -708,9 +817,36 @@ export const Menubar: React.FC = () => {
       },
     ],
     Selection: [
-      { label: 'Select All', shortcut: 'Ctrl+A' },
-      { label: 'Select Next Occurrence', shortcut: 'Ctrl+D' },
-      { label: 'Select Line', shortcut: 'Ctrl+L' },
+      {
+        label: 'Select All',
+        shortcut: 'Ctrl+A',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) selectAllEditor(view);
+        },
+      },
+      {
+        label: 'Select Next Occurrence',
+        shortcut: 'Ctrl+D',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) {
+            selectNextOccurrence(view);
+            view.focus();
+          }
+        },
+      },
+      {
+        label: 'Select Line',
+        shortcut: 'Ctrl+L',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) {
+            selectLine(view);
+            view.focus();
+          }
+        },
+      },
       {
         label: 'Expand Selection to Parent Syntax',
         shortcut: 'Ctrl+Shift+Space',
@@ -786,7 +922,119 @@ export const Menubar: React.FC = () => {
           if (view) smartToggleBlockComment(view);
         },
       },
-      { label: 'Delete Line', shortcut: 'Ctrl+Shift+K' },
+      {
+        label: 'Delete Line',
+        shortcut: 'Ctrl+Shift+K',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) {
+            deleteLine(view);
+            view.focus();
+          }
+        },
+      },
+      { divider: true, label: '' },
+      {
+        label: 'Sort Lines',
+        shortcut: 'F9',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) sortLines(false)(view);
+        },
+      },
+      {
+        label: 'Sort Lines (Case Sensitive)',
+        shortcut: 'Ctrl+F9',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) sortLines(true)(view);
+        },
+      },
+      {
+        label: 'Remove Duplicate Lines',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) removeDuplicateLinesCommand(view);
+        },
+      },
+      {
+        label: 'Reverse Selected Lines',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) reverseLinesCommand(view);
+        },
+      },
+      {
+        label: 'Trim Trailing Whitespace',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) trimTrailingWhitespaceCommand(view);
+        },
+      },
+    ],
+    Find: [
+      { label: 'Find...', shortcut: 'Ctrl+F', action: () => openSearchPanel('find') },
+      {
+        label: 'Find Next',
+        shortcut: 'F3',
+        action: () => {
+          const view = getActiveEditorView();
+          if (!view || !findNext(view)) {
+            openSearchPanel('find');
+          }
+        },
+      },
+      {
+        label: 'Find Previous',
+        shortcut: 'Shift+F3',
+        action: () => {
+          const view = getActiveEditorView();
+          if (!view || !findPrevious(view)) {
+            openSearchPanel('find');
+          }
+        },
+      },
+      {
+        label: 'Find All / Select Matches',
+        shortcut: 'Alt+Enter',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) selectSelectionMatches(view);
+        },
+      },
+      { divider: true, label: '' },
+      { label: 'Replace...', shortcut: 'Ctrl+H', action: () => openSearchPanel('replace') },
+      { divider: true, label: '' },
+      {
+        label: 'Find in Files...',
+        shortcut: 'Ctrl+Shift+F',
+        action: () => {
+          useFileStore.setState({ searchFolderFilter: null, activeSidebarView: 'search', isSidebarOpen: true });
+        },
+      },
+      {
+        label: 'Find in Current Folder...',
+        action: () => {
+          const folderPath = useFileStore.getState().currentFolderPath;
+          useFileStore.setState({ searchFolderFilter: folderPath || null, activeSidebarView: 'search', isSidebarOpen: true });
+        },
+      },
+      { divider: true, label: '' },
+      {
+        label: 'Find References',
+        shortcut: 'Shift+F12',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) findReferences(view);
+        },
+      },
+      {
+        label: 'Find Implementations',
+        action: () => {
+          const view = getActiveEditorView();
+          if (view) findImplementations(view);
+        },
+      },
     ],
     Go: [
       {
@@ -841,13 +1089,6 @@ export const Menubar: React.FC = () => {
         },
       },
       {
-        label: 'Go to Implementations',
-        action: () => {
-          const view = getActiveEditorView();
-          if (view) findImplementations(view);
-        },
-      },
-      {
         label: 'Peek Definition',
         shortcut: 'Alt+F12',
         action: () => {
@@ -856,14 +1097,6 @@ export const Menubar: React.FC = () => {
         },
       },
       { divider: true, label: '' },
-      {
-        label: 'Find References',
-        shortcut: 'Shift+F12',
-        action: () => {
-          const view = getActiveEditorView();
-          if (view) findReferences(view);
-        },
-      },
       {
         label: 'Rename Symbol',
         shortcut: 'F2',
@@ -885,6 +1118,16 @@ export const Menubar: React.FC = () => {
       { label: 'Toggle Problems Panel', action: () => toggleBottomPanel('problems') },
       { label: 'Toggle Output Panel', action: () => toggleBottomPanel('output') },
       { label: 'Toggle Minimap', action: toggleMinimap },
+      {
+        label: (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>Word Wrap</span>
+            {wordWrap && <Check size={12} strokeWidth={2.5} style={{ color: 'var(--xivig-accent)' }} />}
+          </span>
+        ),
+        shortcut: 'Alt+Z',
+        action: () => updateSettings({ wordWrap: !wordWrap }),
+      },
       { label: 'Toggle Distraction-Free / Zen Mode', shortcut: 'Shift+F11', action: () => useUIStore.getState().toggleDistractionFree() },
       { label: 'Toggle Whitespace Characters', action: () => { const cur = useSettingsStore.getState().settings.renderWhitespace; useSettingsStore.getState().updateSettings({ renderWhitespace: cur === 'all' ? 'selection' : 'all' }); } },
       { label: 'Toggle Indentation Guides', action: () => { const cur = useSettingsStore.getState().settings.rainbowIndentGuides; useSettingsStore.getState().updateSettings({ rainbowIndentGuides: !cur }); } },
@@ -985,6 +1228,64 @@ export const Menubar: React.FC = () => {
         },
       },
     ],
+    Project: [
+      {
+        label: 'Open Project...',
+        action: handleOpenWorkspaceFromFile,
+      },
+      {
+        label: 'Switch Project...',
+        action: () => useUIStore.getState().openProjectSwitcherModal(),
+      },
+      {
+        label: 'Quick Switch Project...',
+        action: () => useUIStore.getState().openProjectSwitcherModal(),
+      },
+      {
+        label: 'Open Recent',
+        children: recentProjectsSubmenuItems,
+      },
+      { divider: true, label: '' },
+      {
+        label: 'Save Project As...',
+        action: handleSaveWorkspaceAs,
+      },
+      {
+        label: 'Close Project',
+        disabled: !hasOpenProject,
+        action: handleCloseProject,
+      },
+      {
+        label: 'Edit Project',
+        disabled: !currentWorkspaceFile,
+        action: handleEditProject,
+      },
+      { divider: true, label: '' },
+      {
+        label: 'New Workspace for Project',
+        disabled: !hasOpenProject,
+        action: handleDuplicateWorkspace,
+      },
+      {
+        label: 'Save Workspace As...',
+        action: handleSaveWorkspaceAs,
+      },
+      { divider: true, label: '' },
+      {
+        label: 'Add Folder to Project...',
+        action: handleAddFolderToWorkspace,
+      },
+      {
+        label: 'Remove all Folders from Project',
+        disabled: !hasOpenFolders,
+        action: handleRemoveAllFolders,
+      },
+      {
+        label: 'Refresh Folders',
+        disabled: !hasOpenFolders,
+        action: () => refreshCurrentFolder(),
+      },
+    ],
     Help: [
       {
         label: 'Welcome',
@@ -1075,7 +1376,9 @@ export const Menubar: React.FC = () => {
                       }}
                     >
                       <button
+                        disabled={item.disabled}
                         onClick={() => {
+                          if (item.disabled) return;
                           if (hasChildren) {
                             setActiveSubmenuIdx(isSubmenuOpen ? null : idx);
                           } else {
@@ -1087,13 +1390,17 @@ export const Menubar: React.FC = () => {
                         style={{
                           ...dropdownItemStyle,
                           backgroundColor: isSubmenuOpen ? '#383b42' : 'transparent',
-                          color: isSubmenuOpen ? '#ffffff' : '#c9ccd3',
+                          color: item.disabled ? '#6b7280' : isSubmenuOpen ? '#ffffff' : '#c9ccd3',
+                          cursor: item.disabled ? 'default' : 'pointer',
+                          opacity: item.disabled ? 0.6 : 1,
                         }}
                         onMouseEnter={(e) => {
+                          if (item.disabled) return;
                           e.currentTarget.style.backgroundColor = '#383b42';
                           e.currentTarget.style.color = '#ffffff';
                         }}
                         onMouseLeave={(e) => {
+                          if (item.disabled) return;
                           if (!isSubmenuOpen) {
                             e.currentTarget.style.backgroundColor = 'transparent';
                             e.currentTarget.style.color = '#c9ccd3';
@@ -1123,17 +1430,25 @@ export const Menubar: React.FC = () => {
                             return (
                               <button
                                 key={subIdx}
+                                disabled={subItem.disabled}
                                 onClick={() => {
+                                  if (subItem.disabled) return;
                                   setOpenMenu(null);
                                   setActiveSubmenuIdx(null);
                                   subItem.action?.();
                                 }}
-                                style={dropdownItemStyle}
+                                style={{
+                                  ...dropdownItemStyle,
+                                  cursor: subItem.disabled ? 'default' : 'pointer',
+                                  opacity: subItem.disabled ? 0.6 : 1,
+                                }}
                                 onMouseEnter={(e) => {
+                                  if (subItem.disabled) return;
                                   e.currentTarget.style.backgroundColor = '#383b42';
                                   e.currentTarget.style.color = '#ffffff';
                                 }}
                                 onMouseLeave={(e) => {
+                                  if (subItem.disabled) return;
                                   e.currentTarget.style.backgroundColor = 'transparent';
                                   e.currentTarget.style.color = '#c9ccd3';
                                 }}

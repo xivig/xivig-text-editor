@@ -265,6 +265,7 @@ export const useFileStore = create<FileState>((set, get) => ({
           ...get().recentWorkspaces.filter((w) => w.path !== workspacePath),
         ].slice(0, 15),
       });
+      useEditorStore.getState().persistSessionNow?.();
 
       return { success: true, workspaceName };
     } catch (err: any) {
@@ -327,6 +328,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       activeSidebarView: 'explorer',
       isSidebarOpen: true,
     });
+    useEditorStore.getState().persistSessionNow?.();
 
     return { success: true };
   },
@@ -369,6 +371,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       };
     });
     window.xivig?.closeWorkspace?.(folderPath)?.catch?.(() => {});
+    useEditorStore.getState().persistSessionNow?.();
   },
 
   saveWorkspaceAs: async (savePath: string) => {
@@ -416,6 +419,7 @@ export const useFileStore = create<FileState>((set, get) => ({
         ...get().recentWorkspaces.filter((w) => w.path !== savePath),
       ].slice(0, 15),
     });
+    useEditorStore.getState().persistSessionNow?.();
 
     return { success: true };
   },
@@ -622,6 +626,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       currentWorkspaceFile: null,
       isWorkspaceUntitled: false,
     });
+    useEditorStore.getState().persistSessionNow?.();
   },
 
   refreshCurrentFolder: async (targetPathToExpand?: string) => {
@@ -761,6 +766,7 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     get().loadRecentHistory();
     get().loadGitStatus();
+    useEditorStore.getState().persistSessionNow?.();
 
     // Automatically open primary entrypoint file if no project document is currently open
     try {

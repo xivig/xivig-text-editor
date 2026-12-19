@@ -2645,8 +2645,5 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
   },
 }));
 
-// Bootstrap extension manager with initial store state
-extensionManager.init(
-  useExtensionStore.getState().installedIds,
-  useExtensionStore.getState().enabledIds
-);
+// Note: Extension manager initialization is deferred in App.tsx until after first paint
+// so startup renders the editor window without blocking on activating all built-in extensions.

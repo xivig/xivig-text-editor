@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.2.0] - 2026-12-19 — *Release 2.2.0: Blazing-Fast Startup & Typing, New Project/Find Menus, Mixed HTML+PHP, Multi-Tab Terminal & Real Encoding*
+
+### ⚡ Blazing-Fast Startup, Typing & Rendering
+* **Faster Startup & Lazy Chunks**: Deferred non-essential store initialization via `requestIdleCallback`, parallelized `loadSettings()` and `restoreSession()`, lazy-loaded `BottomPanel`, `LivePreviewPane`, `MarkdownPreviewPane`, `DebugToolbar`, and closed modals in `src/app/App.tsx`, removed eager module-level extension initialization in `src/stores/extensionStore.ts`, batched `notifyListeners()` in `src/extensions/runtime/extensionManager.ts`, stopped deleting `GPUCache` on every launch, deferred `cleanStaleTempFiles()` by 3s and update checks to 8s, added `show: false` + `ready-to-show` (1500ms fallback) in `electron/main/index.ts`, and compacted `xivig-store.json` serialization in `electron/main/database/index.ts`.
+* **Smoother Editor & Sidebar Performance**: Debounced `Editor.tsx` content sync (120ms) with immediate dirty marking, rAF-throttled deduplicated cursor updates, zero-allocation line scan, `completeAnyWord` cutoff >250KB, non-blocking viewport-windowed `rainbowBrackets.ts`, cached unchanged lines in `indentGuides.ts`, single-line hover check in `htmlLinkedFiles.ts`, bounded `diagnosticsLinter.ts` (250KB tree cap, `delay: 500`), bounded `colorHighlighter.ts` range slices, skipped LSP sync when no server is running, eliminated `split('\n')` in `Minimap.tsx` and `StickyScroll.tsx`, cached symbols separately from cursor line in `BreadcrumbBar.tsx`, and limited `StatusBar.tsx` CRLF check to the first 8KB.
+
+### 📁 Project Persistence, Menus & Explorer Upgrades
+* **Project & Find Header Menus**: Added the **Project** menu (`Open Project...`, `Switch Project...`, `Quick Switch Project...`, `Open Recent`, `Save Project As...`, `Close Project`, `Edit Project`, `New Workspace for Project`, `Save Workspace As...`, `Add Folder to Project...`, `Remove all Folders from Project`, `Refresh Folders`) and **Find** menu (moved Find/Replace/References/Implementations and added `Find Next`, `Find Previous`, `Find All / Select Matches`, `Find in Files...`, `Find in Current Folder...`); moved line-sorting/dedup/reverse/trim actions into **Selection**; added **Word Wrap** (`Alt+Z`) in **View**; wired previously inactive Edit/Selection actions and enhanced `ProjectSwitcherModal`.
+* **Remember Open Project Across Restarts**: Persisted `workspaceFolders`, `currentWorkspaceFile`, and `isWorkspaceUntitled` via `persistSessionNow()` so reopening XivCode restores the active project cleanly even with zero open tabs, without opening a blank `Untitled-*.txt` file.
+* **Duplicate File Modal & Internal Drag-and-Drop**: Added **Duplicate File** in the Explorer context menu retaining file extensions (including compound `.blade.php` and dotfiles), internal drag-and-drop move for files and folders with safe overwrite/self-descendant guards and `EXDEV` cross-drive fallback, `updateMovedPaths` in `editorStore.ts`, Explorer keyboard navigation (`Arrow` keys, `Enter`, `F2`, `Delete`), and a resizable sidebar handle persisted to `localStorage`.
+
+### 💻 Terminal, Encoding & Mixed HTML + PHP
+* **Multi-Tab Terminal & Reopen Fix**: Fixed reopening the terminal after closing by keeping mounted xterm/PTY surfaces alive with `display: 'none'`, guarded re-fit/refocus, added per-tab `terminal:data:id` streaming with independent shell sessions (`+` button, shell profile dropdown, right-side tab list).
+* **Nerd Font / Powerline Icon Rendering**: Prioritized installed Nerd Font/Powerline families (`MesloLGS Nerd Font`, `MesloLGM Nerd Font`, etc.) in `terminalStore.ts`, wired `fontFamily`/`fontSize` from the store into `BottomPanel.tsx`, enabled `customGlyphs: true`, and refined `lineHeight` to `1.15`.
+* **Real File Encoding Support**: Implemented `detectBufferEncoding`, `decodeFileBuffer`, and `encodeFileString` (`UTF-8`, `UTF-8 with BOM`, `UTF-16 LE`, `Windows 1252`) in `electron/main/pathUtils.ts`, wired through `file:read`/`file:save` IPC, `EditorDocument.encoding`, and StatusBar **Save with Encoding** / **Reopen with Encoding**.
+* **Mixed HTML + PHP Highlighting & Formatting**: Added mode-switching `phpHtmlLanguage` and `containsPhpCode` in `src/components/editor/languageSupport.ts` (handling long trailing HTML/text blocks cleanly without backtracking) and shielded PHP blocks in `src/utils/beautify.ts` / `src/formatting/formatService.ts`.
+* **Workbench Polish**: Clickable `Ln X, Col Y` (Go to Line) and Spaces/Tabs indentation toggle in `StatusBar.tsx`; double-click to create new file and horizontal wheel scrolling in `TabBar.tsx`.
+
+---
+
 ## [2.1.0] - 2026-12-15 — *Release 2.1.0: Blazing-Fast Project Folder Loading, Multi-Root Explorer & Drag-and-Drop to Side*
 
 ### ⚡ Project Folder & Workspace Performance

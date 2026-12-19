@@ -4,7 +4,8 @@ import { ChevronRight, Code } from 'lucide-react';
 
 interface StickyScrollProps {
   view: EditorView | null;
-  content: string;
+  docVersion?: number;
+  content?: string;
 }
 
 interface ScopeItem {
@@ -13,7 +14,9 @@ interface ScopeItem {
   depth: number;
 }
 
-export const StickyScroll: React.FC<StickyScrollProps> = ({ view, content }) => {
+const SCOPE_REGEX = /^\s*(export\s+)?(async\s+)?(function|class|interface|type|const\s+[a-zA-Z0-9_]+\s*=|enum|def\s+|fn\s+|impl\s+|struct\s+|pub\s+fn|func\s+|public\s+function|private\s+function|protected\s+function|<[a-zA-Z0-9_-]+(\s+[^>]*)?>|#{1,6}\s+)/;
+
+export const StickyScroll: React.FC<StickyScrollProps> = ({ view }) => {
   const [activeScope, setActiveScope] = useState<ScopeItem | null>(null);
 
   useEffect(() => {
@@ -23,36 +26,35 @@ export const StickyScroll: React.FC<StickyScrollProps> = ({ view, content }) => 
     }
 
     const scroller = view.scrollDOM;
+    let rafId = 0;
 
     const updateScope = () => {
+      rafId = 0;
       const scrollTop = scroller.scrollTop;
       if (scrollTop < 40) {
-        setActiveScope(null);
+        setActiveScope((prev) => (prev === null ? prev : null));
         return;
       }
 
       try {
+        const doc = view.state.doc;
         // Find visible top line in editor view
         const topBlock = view.lineBlockAtHeight(scrollTop + 10);
-        const currentLineNum = view.state.doc.lineAt(topBlock.from).number;
+        const currentLineNum = doc.lineAt(topBlock.from).number;
+        const minLine = Math.max(1, currentLineNum - 150);
 
-        // Scan backwards from current line to find the enclosing function, class, or block
-        const lines = content.split('\n');
         let foundScope: ScopeItem | null = null;
 
-        // Common definition patterns across JS, TS, Python, PHP, Rust, Go, C++, HTML
-        const scopeRegex = /^\s*(export\s+)?(async\s+)?(function|class|interface|type|const\s+[a-zA-Z0-9_]+\s*=|enum|def\s+|class\s+|fn\s+|impl\s+|struct\s+|pub\s+fn|func\s+|public\s+function|private\s+function|protected\s+function|<[a-zA-Z0-9_-]+(\s+[^>]*)?>|#{1,6}\s+)/;
-
-        for (let i = currentLineNum - 1; i >= Math.max(0, currentLineNum - 150); i--) {
-          const lineText = lines[i] || '';
-          const match = lineText.match(scopeRegex);
-          if (match) {
+        // Read ONLY the up to 150 lines directly from CodeMirror's doc (zero split('\n')!)
+        for (let lineNo = currentLineNum; lineNo >= minLine; lineNo--) {
+          const lineText = doc.line(lineNo).text;
+          if (lineText.length < 3) continue;
+          if (SCOPE_REGEX.test(lineText)) {
             const trimmed = lineText.trim();
-            // Don't show closing braces or one-liners
             if (trimmed.length > 2 && !trimmed.startsWith('//') && !trimmed.startsWith('/*')) {
               const indent = lineText.search(/\S|$/);
               foundScope = {
-                line: i + 1,
+                line: lineNo,
                 text: trimmed.replace(/\{$/, '').trim(),
                 depth: Math.floor(indent / 2),
               };
@@ -61,16 +63,31 @@ export const StickyScroll: React.FC<StickyScrollProps> = ({ view, content }) => 
           }
         }
 
-        setActiveScope(foundScope);
-      } catch (err) {
-        setActiveScope(null);
+        setActiveScope((prev) => {
+          if (prev === null && foundScope === null) return prev;
+          if (prev && foundScope && prev.line === foundScope.line && prev.text === foundScope.text) {
+            return prev;
+          }
+          return foundScope;
+        });
+      } catch {
+        setActiveScope((prev) => (prev === null ? prev : null));
+      }
+    };
+
+    const scheduleUpdate = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(updateScope);
       }
     };
 
     updateScope();
-    scroller.addEventListener('scroll', updateScope, { passive: true });
-    return () => scroller.removeEventListener('scroll', updateScope);
-  }, [view, content]);
+    scroller.addEventListener('scroll', scheduleUpdate, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      scroller.removeEventListener('scroll', scheduleUpdate);
+    };
+  }, [view]);
 
   if (!activeScope) return null;
 

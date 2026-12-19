@@ -88,7 +88,7 @@ process.on('unhandledRejection', (reason) => {
   console.error('[Xivig Main] Unhandled Rejection:', reason);
 });
 
-import { extractPathFromArgv, readFileContent } from './pathUtils';
+import { extractPathFromArgv, readFileContent, encodeFileString, normalizeEncoding } from './pathUtils';
 export { extractPathFromArgv, readFileContent };
 
 let pendingStartupPath: string | null = extractPathFromArgv(process.argv);
@@ -185,26 +185,16 @@ if (process.platform === 'win32') {
   app.commandLine.appendSwitch('enable-zero-copy');
 }
 
-// Helper to clean stale .tmp files in userData left from sudden restarts
-function cleanStaleTempFiles(): void {
+// Async cleanup of stale .tmp files left from sudden restarts (never blocks startup or wipes GPUCache)
+async function cleanStaleTempFiles(): Promise<void> {
   try {
     const userData = app.getPath('userData');
-    if (fsSync.existsSync(userData)) {
-      const entries = fsSync.readdirSync(userData);
-      for (const entry of entries) {
-        if (entry.includes('.tmp.') || entry.endsWith('.tmp')) {
-          try {
-            fsSync.unlinkSync(path.join(userData, entry));
-          } catch {}
-        }
-      }
-      const gpuCache = path.join(userData, 'GPUCache');
-      if (fsSync.existsSync(gpuCache)) {
-        try {
-          fsSync.rmSync(gpuCache, { recursive: true, force: true });
-        } catch {}
-      }
-    }
+    const entries = await fs.readdir(userData);
+    await Promise.all(
+      entries
+        .filter((entry) => entry.includes('.tmp.') || entry.endsWith('.tmp'))
+        .map((entry) => fs.unlink(path.join(userData, entry)).catch(() => {}))
+    );
   } catch {}
 }
 
@@ -244,6 +234,7 @@ async function createWindow() {
     minWidth: 640,
     minHeight: 480,
     frame: false,
+    show: false,
     ...(isMac ? {} : { titleBarStyle: 'hidden' }),
     backgroundColor: '#17191f',
     webPreferences: {
@@ -253,6 +244,17 @@ async function createWindow() {
       sandbox: true,
     },
   });
+
+  // Show window smoothly once first frame is ready (with safety fallback)
+  let shown = false;
+  const showWindowOnce = () => {
+    if (!shown && !currentWin.isDestroyed()) {
+      shown = true;
+      currentWin.show();
+    }
+  };
+  currentWin.once('ready-to-show', showWindowOnce);
+  const showFallbackTimer = setTimeout(showWindowOnce, 1500);
 
   openWindows.add(currentWin);
   activeWindow = currentWin;
@@ -383,11 +385,12 @@ async function createWindow() {
     }
   };
 
-  setTimeout(performBackgroundUpdateCheck, 4500);
+  setTimeout(performBackgroundUpdateCheck, 8000);
   const updateInterval = setInterval(performBackgroundUpdateCheck, 30 * 60 * 1000);
 
   // Clean up per-window background services and permissions when THIS window closes
   currentWin.on('closed', () => {
+    clearTimeout(showFallbackTimer);
     clearInterval(updateInterval);
     stopWatching(currentWin.id);
     stopTerminal(currentWin.id);
@@ -405,9 +408,11 @@ async function createWindow() {
 
 // App lifecycle
 app.whenReady().then(() => {
-  cleanStaleTempFiles();
   setExpectedRendererDist(RENDERER_DIST);
   initDatabase();
+  setTimeout(() => {
+    cleanStaleTempFiles();
+  }, 3000);
 
   const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
 
@@ -747,7 +752,7 @@ ipcMain.handle('dialog:saveWorkspaceDialog', async (event, { defaultName, conten
   return { canceled: false, filePath: safePath, name: path.basename(safePath) };
 });
 
-ipcMain.handle('file:save', async (event, { filePath, content }: { filePath: string; content: string }) => {
+ipcMain.handle('file:save', async (event, { filePath, content, encoding }: { filePath: string; content: string; encoding?: string }) => {
   const targetWin = getValidatedWindow(event);
 
   try {
@@ -765,7 +770,15 @@ ipcMain.handle('file:save', async (event, { filePath, content }: { filePath: str
     }
 
     const safeContent = validateContentPayload(content);
-    await atomicWriteFile(safePath, safeContent);
+    const normEncoding = normalizeEncoding(encoding);
+    if (normEncoding && normEncoding !== 'UTF-8') {
+      const encodedBuf = encodeFileString(safeContent, normEncoding);
+      const tmpPath = `${safePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`;
+      await fs.writeFile(tmpPath, encodedBuf);
+      await fs.rename(tmpPath, safePath);
+    } else {
+      await atomicWriteFile(safePath, safeContent);
+    }
     addApprovedFile(targetWin.id, safePath);
     addRecentFile(safePath, path.basename(safePath));
     triggerLiveReload();
@@ -804,11 +817,13 @@ ipcMain.handle('file:saveDialog', async (event, { defaultName, content }: { defa
   return { canceled: false, filePath: safePath };
 });
 
-ipcMain.handle('file:read', async (event, filePath: string) => {
+ipcMain.handle('file:read', async (event, filePathOrOptions: string | { filePath: string; encoding?: string }) => {
   const targetWin = getValidatedWindow(event);
 
   try {
-    const safePath = validatePathInput(filePath);
+    const rawPath = typeof filePathOrOptions === 'string' ? filePathOrOptions : filePathOrOptions?.filePath;
+    const requestedEncoding = typeof filePathOrOptions === 'string' ? undefined : filePathOrOptions?.encoding;
+    const safePath = validatePathInput(rawPath);
 
     // Auto-authorize files requested by the verified top-level window
     addApprovedFile(targetWin.id, safePath);
@@ -820,9 +835,15 @@ ipcMain.handle('file:read', async (event, filePath: string) => {
 
     assertPathAuthorized(targetWin.id, safePath, 'file:read');
 
-    const readResult = await readFileContent(safePath);
+    const readResult = await readFileContent(safePath, requestedEncoding);
     addRecentFile(safePath, path.basename(safePath));
-    return { success: true, content: readResult.content, isBinary: readResult.isBinary, dataUrl: readResult.dataUrl };
+    return {
+      success: true,
+      content: readResult.content,
+      isBinary: readResult.isBinary,
+      dataUrl: readResult.dataUrl,
+      encoding: readResult.encoding,
+    };
   } catch (error: any) {
     return { success: false, error: error.message };
   }
@@ -926,7 +947,28 @@ ipcMain.handle('file:rename', async (event, { oldPath, newPath }: { oldPath: str
     assertImmediateDestructiveAuthorization(targetWin.id, safeOld, 'file:rename (source)');
     assertImmediateDestructiveAuthorization(targetWin.id, safeNew, 'file:rename (destination)');
 
-    await fs.rename(safeOld, safeNew);
+    const isSamePath = safeOld.toLowerCase() === safeNew.toLowerCase();
+    if (!isSamePath && fsSync.existsSync(safeNew)) {
+      return { success: false, error: `A file or folder already exists at "${path.basename(safeNew)}"` };
+    }
+
+    try {
+      await fs.rename(safeOld, safeNew);
+    } catch (renameErr: any) {
+      if (renameErr?.code === 'EXDEV') {
+        const stat = await fs.stat(safeOld);
+        if (stat.isDirectory()) {
+          await fs.cp(safeOld, safeNew, { recursive: true });
+          await fs.rm(safeOld, { recursive: true, force: true });
+        } else {
+          await fs.copyFile(safeOld, safeNew, fsSync.constants.COPYFILE_EXCL);
+          await fs.unlink(safeOld);
+        }
+      } else {
+        throw renameErr;
+      }
+    }
+
     addApprovedFile(targetWin.id, safeNew);
     return { success: true };
   } catch (error: any) {
@@ -981,9 +1023,27 @@ ipcMain.handle('session:restore', async (event) => {
   const session = restoreSession();
 
   if (session && targetWin) {
+    let primaryWatched = false;
     if (session.activeFolder && fsSync.existsSync(session.activeFolder)) {
       addApprovedWorkspace(targetWin.id, session.activeFolder);
       watchWorkspace(session.activeFolder, targetWin);
+      primaryWatched = true;
+    }
+    if (session.workspaceFolders && Array.isArray(session.workspaceFolders)) {
+      for (const wf of session.workspaceFolders) {
+        if (wf?.path && fsSync.existsSync(wf.path)) {
+          addApprovedWorkspace(targetWin.id, wf.path);
+          if (!primaryWatched) {
+            watchWorkspace(wf.path, targetWin);
+            primaryWatched = true;
+          } else {
+            addWorkspaceWatch(wf.path, targetWin);
+          }
+        }
+      }
+    }
+    if (session.currentWorkspaceFile && fsSync.existsSync(session.currentWorkspaceFile)) {
+      addApprovedFile(targetWin.id, session.currentWorkspaceFile);
     }
     if (session.documents && Array.isArray(session.documents)) {
       for (const doc of session.documents) {
@@ -1206,8 +1266,8 @@ ipcMain.handle('updater:check', async (event) => {
   if (!validateIpcSender(event)) {
     return {
       updateAvailable: false,
-      currentVersion: app.getVersion() || '2.1.0',
-      latestVersion: app.getVersion() || '2.1.0',
+      currentVersion: app.getVersion() || '2.2.0',
+      latestVersion: app.getVersion() || '2.2.0',
       error: 'Unauthorized IPC invocation',
     };
   }
@@ -1245,7 +1305,7 @@ ipcMain.handle('app:info', async (event) => {
   if (!validateIpcSender(event)) return null;
   return {
     name: app.getName() || 'XivCode',
-    version: app.getVersion() || '2.1.0',
+    version: app.getVersion() || '2.2.0',
     electron: process.versions.electron,
     node: process.versions.node,
     chrome: process.versions.chrome,

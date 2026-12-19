@@ -37,7 +37,10 @@ interface EditorState {
   setSplitLayout: (layout: SplitLayout) => void;
   setActivePane: (pane: 'primary' | 'secondary') => void;
   updateDocumentContent: (id: string, content: string) => void;
+  markDocumentDirty: (id: string) => void;
   markDocumentSaved: (id: string, newPath?: string) => void;
+  setDocumentEncoding: (id: string, encoding: string, markDirty?: boolean) => void;
+  updateMovedPaths: (oldPath: string, newPath: string, isDirectory?: boolean) => void;
   updateCursor: (id: string, line: number, col: number) => void;
   createNewDocument: (language?: string) => void;
   scratchCount: number;
@@ -46,6 +49,7 @@ interface EditorState {
   getSecondaryDocument: () => EditorDocument | undefined;
   setRestoredSession: (docs: EditorDocument[], activeId: string | null) => void;
   persistSessionDebounced: () => void;
+  persistSessionNow: () => void;
   togglePreview: (mode?: PreviewMode) => void;
   openPreview: (mode?: PreviewMode) => void;
   closePreview: () => void;
@@ -86,6 +90,53 @@ A modern, lightweight, high-performance desktop code editor inspired by Sublime 
 *Start editing or open a folder to explore your project!*`;
 
 let saveDebounceTimer: NodeJS.Timeout | null = null;
+let liveReloadDebounceTimer: NodeJS.Timeout | null = null;
+
+function scheduleLiveReload() {
+  if (liveReloadDebounceTimer) clearTimeout(liveReloadDebounceTimer);
+  liveReloadDebounceTimer = setTimeout(() => {
+    try {
+      useLiveServerStore.getState().notifyReload();
+    } catch {}
+  }, 350);
+}
+
+function buildSessionPayload() {
+  const editorState = useEditorStore.getState();
+  const fileState = useFileStore.getState();
+  return {
+    activeDocId: editorState.activeDocumentId,
+    activeFolder: fileState.currentFolderPath,
+    isSidebarOpen: fileState.isSidebarOpen,
+    activeSidebarView: fileState.activeSidebarView || 'explorer',
+    workspaceFolders: fileState.workspaceFolders,
+    currentWorkspaceFile: fileState.currentWorkspaceFile,
+    isWorkspaceUntitled: fileState.isWorkspaceUntitled,
+    documents: editorState.documents.map((doc, idx) => ({
+      id: doc.id,
+      path: doc.path,
+      name: doc.name,
+      content: doc.content,
+      language: doc.language,
+      isDirty: doc.isDirty,
+      isPinned: doc.isPinned,
+      isReadOnly: doc.isReadOnly,
+      cursorLine: doc.cursor.line,
+      cursorCol: doc.cursor.col,
+      orderIndex: idx,
+    })),
+  };
+}
+
+function flushSessionNow() {
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+  }
+  const api = typeof window !== 'undefined' ? window.xivig : undefined;
+  if (!api?.saveSession) return;
+  api.saveSession(buildSessionPayload());
+}
 
 function triggerAutoSave() {
   if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
@@ -98,7 +149,6 @@ function triggerAutoSave() {
     } catch {}
 
     const editorState = useEditorStore.getState();
-    const fileState = useFileStore.getState();
 
     // Auto-save dirty files to disk if autoSave is enabled
     const api = typeof window !== 'undefined' ? window.xivig : undefined;
@@ -106,7 +156,7 @@ function triggerAutoSave() {
       editorState.documents.forEach(async (doc) => {
         if (doc.isDirty && doc.path && !doc.isReadOnly) {
           try {
-            const res = await api.saveFile(doc.path, doc.content);
+            const res = await api.saveFile(doc.path, doc.content, doc.encoding);
             if (res?.success) {
               useEditorStore.getState().markDocumentSaved(doc.id, doc.path);
             }
@@ -116,29 +166,8 @@ function triggerAutoSave() {
     }
 
     if (!api?.saveSession) return;
-
-    const sessionPayload = {
-      activeDocId: editorState.activeDocumentId,
-      activeFolder: fileState.currentFolderPath,
-      isSidebarOpen: fileState.isSidebarOpen,
-      activeSidebarView: fileState.activeSidebarView || 'explorer',
-      documents: editorState.documents.map((doc, idx) => ({
-        id: doc.id,
-        path: doc.path,
-        name: doc.name,
-        content: doc.content,
-        language: doc.language,
-        isDirty: doc.isDirty,
-        isPinned: doc.isPinned,
-        isReadOnly: doc.isReadOnly,
-        cursorLine: doc.cursor.line,
-        cursorCol: doc.cursor.col,
-        orderIndex: idx,
-      })),
-    };
-
-    api.saveSession(sessionPayload);
-  }, 1000);
+    api.saveSession(buildSessionPayload());
+  }, 1500);
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -224,6 +253,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   persistSessionDebounced: triggerAutoSave,
+  persistSessionNow: flushSessionNow,
 
   getActiveDocument: () => {
     const { documents, activeDocumentId } = get();
@@ -351,6 +381,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       name: doc.name,
       content: doc.content,
       language: doc.language || 'text',
+      encoding: doc.encoding || 'UTF-8',
       isDirty: false,
       cursor: { line: 1, col: 1 },
     };
@@ -577,15 +608,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   updateDocumentContent: (id, content) => {
-    set((state) => ({
-      documents: state.documents.map((d) =>
-        d.id === id ? { ...d, content, isDirty: true } : d
-      ),
-    }));
+    set((state) => {
+      const idx = state.documents.findIndex((d) => d.id === id);
+      if (idx === -1) return state;
+      const existing = state.documents[idx];
+      if (existing.content === content && existing.isDirty) return state;
+      const nextDocs = state.documents.slice();
+      nextDocs[idx] = { ...existing, content, isDirty: true };
+      return { documents: nextDocs };
+    });
     triggerAutoSave();
-    try {
-      useLiveServerStore.getState().notifyReload();
-    } catch {}
+    scheduleLiveReload();
+  },
+
+  markDocumentDirty: (id) => {
+    set((state) => {
+      const idx = state.documents.findIndex((d) => d.id === id);
+      if (idx === -1 || state.documents[idx].isDirty) return state;
+      const nextDocs = state.documents.slice();
+      nextDocs[idx] = { ...state.documents[idx], isDirty: true };
+      return { documents: nextDocs };
+    });
   },
 
   markDocumentSaved: (id, newPath) => {
@@ -604,12 +647,67 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     triggerAutoSave();
   },
 
+  setDocumentEncoding: (id, encoding, markDirty = false) => {
+    set((state) => {
+      const idx = state.documents.findIndex((d) => d.id === id);
+      if (idx === -1) return state;
+      const existing = state.documents[idx];
+      if (existing.encoding === encoding && (!markDirty || existing.isDirty)) return state;
+      const nextDocs = state.documents.slice();
+      nextDocs[idx] = {
+        ...existing,
+        encoding,
+        isDirty: markDirty ? true : existing.isDirty,
+      };
+      return { documents: nextDocs };
+    });
+  },
+
+  updateMovedPaths: (oldPath, newPath, isDirectory = false) => {
+    const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '');
+    const oldNorm = norm(oldPath);
+    const oldLower = oldNorm.toLowerCase();
+    const newNorm = norm(newPath);
+
+    let changed = false;
+    set((state) => {
+      const nextDocs = state.documents.map((d) => {
+        if (!d.path) return d;
+        const docNorm = norm(d.path);
+        const docLower = docNorm.toLowerCase();
+
+        if (docLower === oldLower) {
+          changed = true;
+          const updatedName = newNorm.split('/').pop() || d.name;
+          return { ...d, path: newPath, name: updatedName };
+        }
+        if (isDirectory && docLower.startsWith(`${oldLower}/`)) {
+          changed = true;
+          const relative = docNorm.slice(oldNorm.length);
+          const updatedPath = `${newNorm}${relative}`;
+          const updatedName = updatedPath.split('/').pop() || d.name;
+          return { ...d, path: updatedPath, name: updatedName };
+        }
+        return d;
+      });
+      return changed ? { documents: nextDocs } : state;
+    });
+
+    if (changed) {
+      triggerAutoSave();
+    }
+  },
+
   updateCursor: (id, line, col) => {
-    set((state) => ({
-      documents: state.documents.map((d) =>
-        d.id === id ? { ...d, cursor: { line, col } } : d
-      ),
-    }));
+    set((state) => {
+      const idx = state.documents.findIndex((d) => d.id === id);
+      if (idx === -1) return state;
+      const existing = state.documents[idx];
+      if (existing.cursor.line === line && existing.cursor.col === col) return state;
+      const nextDocs = state.documents.slice();
+      nextDocs[idx] = { ...existing, cursor: { line, col } };
+      return { documents: nextDocs };
+    });
   },
 
   createNewDocument: (language = 'text') => {

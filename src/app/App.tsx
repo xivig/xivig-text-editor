@@ -1,39 +1,46 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense, lazy } from 'react';
 import { Titlebar } from '../components/titlebar/Titlebar';
 import { Menubar } from '../components/menubar/Menubar';
 import { ActivityBar } from '../components/activitybar/ActivityBar';
 import { Sidebar } from '../components/sidebar/Sidebar';
 import { TabBar } from '../components/tabs/TabBar';
 import { Editor } from '../components/editor/Editor';
-import { LivePreviewPane } from '../components/editor/LivePreviewPane';
-import { MarkdownPreviewPane } from '../components/editor/MarkdownPreviewPane';
 import { LinkedFileBanner } from '../components/editor/LinkedFileBanner';
 import { BreadcrumbBar } from '../components/editor/BreadcrumbBar';
 import { StatusBar } from '../components/statusbar/StatusBar';
-import { BottomPanel } from '../components/terminal/BottomPanel';
 import { CommandPalette } from '../components/modals/CommandPalette';
 import { QuickOpen } from '../components/modals/QuickOpen';
 import { SearchPanel } from '../components/search/SearchPanel';
-import { LanguageSelectorModal } from '../components/modals/LanguageSelectorModal';
-import { ScratchFileModal } from '../components/modals/ScratchFileModal';
-import { KeymapModal } from '../components/modals/KeymapModal';
-import { WrapWithAbbreviationModal } from '../components/modals/WrapWithAbbreviationModal';
-import { BuildSystemModal } from '../components/modals/BuildSystemModal';
-import { BracketsColorPickerModal } from '../components/modals/BracketsColorPickerModal';
-import { LoremIpsumModal } from '../components/modals/LoremIpsumModal';
-import { AboutModal } from '../components/modals/AboutModal';
-import { DiffModal } from '../components/modals/DiffModal';
-import { RenameSymbolModal } from '../components/modals/RenameSymbolModal';
-import { PeekDefinitionModal } from '../components/modals/PeekDefinitionModal';
-import { IndexingStatusModal } from '../components/modals/IndexingStatusModal';
-import { RemoveLicenseModal } from '../components/modals/RemoveLicenseModal';
-import { UpdateCheckModal } from '../components/modals/UpdateCheckModal';
-import { ThemeEditorModal } from '../components/modals/ThemeEditorModal';
-import { DevToolboxModal } from '../components/modals/DevToolboxModal';
-import { DiagnosticLogModal } from '../components/modals/DiagnosticLogModal';
-import { CssHelpersModal } from '../components/webToolkit/CssHelpersModal';
-import { MarkdownTableEditorModal } from '../components/modals/MarkdownTableEditorModal';
 import { UpdateNotificationBanner } from '../components/common/UpdateNotificationBanner';
+
+// Lazy-load heavy panels, previews, and closed modals so startup paints immediately
+const BottomPanel = lazy(() => import('../components/terminal/BottomPanel').then((m) => ({ default: m.BottomPanel })));
+const LivePreviewPane = lazy(() => import('../components/editor/LivePreviewPane').then((m) => ({ default: m.LivePreviewPane })));
+const MarkdownPreviewPane = lazy(() => import('../components/editor/MarkdownPreviewPane').then((m) => ({ default: m.MarkdownPreviewPane })));
+const LanguageSelectorModal = lazy(() => import('../components/modals/LanguageSelectorModal').then((m) => ({ default: m.LanguageSelectorModal })));
+const ScratchFileModal = lazy(() => import('../components/modals/ScratchFileModal').then((m) => ({ default: m.ScratchFileModal })));
+const KeymapModal = lazy(() => import('../components/modals/KeymapModal').then((m) => ({ default: m.KeymapModal })));
+const WrapWithAbbreviationModal = lazy(() => import('../components/modals/WrapWithAbbreviationModal').then((m) => ({ default: m.WrapWithAbbreviationModal })));
+const BuildSystemModal = lazy(() => import('../components/modals/BuildSystemModal').then((m) => ({ default: m.BuildSystemModal })));
+const BracketsColorPickerModal = lazy(() => import('../components/modals/BracketsColorPickerModal').then((m) => ({ default: m.BracketsColorPickerModal })));
+const LoremIpsumModal = lazy(() => import('../components/modals/LoremIpsumModal').then((m) => ({ default: m.LoremIpsumModal })));
+const AboutModal = lazy(() => import('../components/modals/AboutModal').then((m) => ({ default: m.AboutModal })));
+const DiffModal = lazy(() => import('../components/modals/DiffModal').then((m) => ({ default: m.DiffModal })));
+const RenameSymbolModal = lazy(() => import('../components/modals/RenameSymbolModal').then((m) => ({ default: m.RenameSymbolModal })));
+const PeekDefinitionModal = lazy(() => import('../components/modals/PeekDefinitionModal').then((m) => ({ default: m.PeekDefinitionModal })));
+const IndexingStatusModal = lazy(() => import('../components/modals/IndexingStatusModal').then((m) => ({ default: m.IndexingStatusModal })));
+const RemoveLicenseModal = lazy(() => import('../components/modals/RemoveLicenseModal').then((m) => ({ default: m.RemoveLicenseModal })));
+const UpdateCheckModal = lazy(() => import('../components/modals/UpdateCheckModal').then((m) => ({ default: m.UpdateCheckModal })));
+const ThemeEditorModal = lazy(() => import('../components/modals/ThemeEditorModal').then((m) => ({ default: m.ThemeEditorModal })));
+const DevToolboxModal = lazy(() => import('../components/modals/DevToolboxModal').then((m) => ({ default: m.DevToolboxModal })));
+const DiagnosticLogModal = lazy(() => import('../components/modals/DiagnosticLogModal').then((m) => ({ default: m.DiagnosticLogModal })));
+const CssHelpersModal = lazy(() => import('../components/webToolkit/CssHelpersModal').then((m) => ({ default: m.CssHelpersModal })));
+const MarkdownTableEditorModal = lazy(() => import('../components/modals/MarkdownTableEditorModal').then((m) => ({ default: m.MarkdownTableEditorModal })));
+const LanguageServersModal = lazy(() => import('../components/modals/LanguageServersModal').then((m) => ({ default: m.LanguageServersModal })));
+const FormattingSettingsModal = lazy(() => import('../components/modals/FormattingSettingsModal').then((m) => ({ default: m.FormattingSettingsModal })));
+const ProjectSwitcherModal = lazy(() => import('../components/modals/ProjectSwitcherModal').then((m) => ({ default: m.ProjectSwitcherModal })));
+const TasksModal = lazy(() => import('../components/modals/TasksModal').then((m) => ({ default: m.TasksModal })));
+const DebugToolbar = lazy(() => import('../components/debug/DebugToolbar').then((m) => ({ default: m.DebugToolbar })));
 import { useEditorStore } from '../stores/editorStore';
 import { useFileStore } from '../stores/fileStore';
 import { useUIStore } from '../stores/uiStore';
@@ -61,11 +68,6 @@ import { findNext, findPrevious } from '@codemirror/search';
 import { beautifyActiveEditor, autoIndentAndFormatEditor } from '../utils/beautify';
 import { prepareContentForSave } from '../utils/saveUtils';
 import { navigationHistory } from '../utils/navigationHistory';
-import { LanguageServersModal } from '../components/modals/LanguageServersModal';
-import { FormattingSettingsModal } from '../components/modals/FormattingSettingsModal';
-import { ProjectSwitcherModal } from '../components/modals/ProjectSwitcherModal';
-import { TasksModal } from '../components/modals/TasksModal';
-import { DebugToolbar } from '../components/debug/DebugToolbar';
 import { useDebugStore } from '../stores/debugStore';
 import { useTaskStore } from '../stores/taskStore';
 import { useFormatStore } from '../formatting/formatStore';
@@ -81,9 +83,6 @@ import { handleDropTransfer, isSupportedDragPayload } from '../utils/dropHandler
 export const App: React.FC = () => {
   const createNewDocument = useEditorStore((state) => state.createNewDocument);
   const openDocument = useEditorStore((state) => state.openDocument);
-  const activeDoc = useEditorStore((state) =>
-    state.documents.find((d) => d.id === state.activeDocumentId)
-  );
   const closeDocument = useEditorStore((state) => state.closeDocument);
   const markDocumentSaved = useEditorStore((state) => state.markDocumentSaved);
   const setRestoredSession = useEditorStore((state) => state.setRestoredSession);
@@ -141,89 +140,193 @@ export const App: React.FC = () => {
   const isProjectSwitcherOpen = useUIStore((state) => state.isProjectSwitcherOpen);
   const closeProjectSwitcherModal = useUIStore((state) => state.closeProjectSwitcherModal);
 
+  const isBottomPanelOpen = useUIStore((state) => state.isBottomPanelOpen);
+  const [hasOpenedBottomPanel, setHasOpenedBottomPanel] = React.useState(isBottomPanelOpen);
+  useEffect(() => {
+    if (isBottomPanelOpen && !hasOpenedBottomPanel) {
+      setHasOpenedBottomPanel(true);
+    }
+  }, [isBottomPanelOpen, hasOpenedBottomPanel]);
+
+  const isLanguageSelectorOpen = useUIStore((state) => state.isLanguageSelectorOpen);
+  const isScratchModalOpen = useUIStore((state) => state.isScratchModalOpen);
+  const isKeymapModalOpen = useUIStore((state) => state.isKeymapModalOpen);
+  const isWrapWithAbbreviationOpen = useUIStore((state) => state.isWrapWithAbbreviationOpen);
+  const isBuildSystemModalOpen = useUIStore((state) => state.isBuildSystemModalOpen);
+  const isColorPickerOpen = useUIStore((state) => state.isColorPickerOpen);
+  const isLoremIpsumOpen = useUIStore((state) => state.isLoremIpsumOpen);
+  const isAboutModalOpen = useUIStore((state) => state.isAboutModalOpen);
+  const isDiffModalOpen = useUIStore((state) => state.isDiffModalOpen);
+  const isRenameSymbolOpen = useUIStore((state) => state.isRenameSymbolOpen);
+  const isPeekDefinitionOpen = useUIStore((state) => state.isPeekDefinitionOpen);
+  const isIndexingStatusOpen = useUIStore((state) => state.isIndexingStatusOpen);
+  const isRemoveLicenseOpen = useUIStore((state) => state.isRemoveLicenseOpen);
+  const isUpdateCheckOpen = useUIStore((state) => state.isUpdateCheckOpen);
+  const isLspModalOpen = useLspStore((state) => state.isModalOpen);
+  const isTasksModalOpen = useTaskStore((state) => state.isModalOpen);
+  const debugSessionState = useDebugStore((state) => state.sessionState);
+
   // Restore Session and Settings on Mount
   useEffect(() => {
     async function initSession() {
-      // 1. Load persisted settings, extensions, LSP servers, debug, and tasks
-      await useSettingsStore.getState().loadSettings();
-      useExtensionStore.getState().loadInstalledExtensions();
-      useLspStore.getState().initialize();
-      useDebugStore.getState().initialize();
-      useTaskStore.getState().initialize();
-      useFormatStore.getState().loadFormatters();
+      // 1. Load persisted settings and restore session concurrently for faster startup
+      const restorePromise = window.xivig?.restoreSession
+        ? window.xivig.restoreSession().catch((err) => {
+            console.error('Failed to restore session:', err);
+            return null;
+          })
+        : Promise.resolve(null);
+
+      const [, session] = await Promise.all([
+        useSettingsStore.getState().loadSettings(),
+        restorePromise,
+      ]);
+
       const settings = useSettingsStore.getState().settings;
+
+      // Defer non-critical background subsystem initialization until browser is idle after first paint
+      const runDeferredInit = () => {
+        useExtensionStore.getState().loadInstalledExtensions();
+        useLspStore.getState().initialize();
+        useDebugStore.getState().initialize();
+        useTaskStore.getState().initialize();
+        useFormatStore.getState().loadFormatters();
+        loadRecentHistory();
+      };
+      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+        (window as any).requestIdleCallback(runDeferredInit, { timeout: 600 });
+      } else {
+        setTimeout(runDeferredInit, 150);
+      }
 
       if (!window.xivig?.restoreSession) return;
 
       try {
-        const session = await window.xivig.restoreSession();
-        if (session && session.documents && session.documents.length > 0) {
-          let restoredDocs: EditorDocument[] = session.documents.map((d) => ({
-            id: d.id,
-            path: d.path,
-            name: d.name,
-            content: d.content,
-            language: d.language,
-            isDirty: d.isDirty,
-            cursor: { line: d.cursorLine || 1, col: d.cursorCol || 1 },
-          }));
+        if (session) {
+          // 1. Restore open documents if any
+          if (session.documents && session.documents.length > 0) {
+            let restoredDocs: EditorDocument[] = session.documents.map((d) => ({
+              id: d.id,
+              path: d.path,
+              name: d.name,
+              content: d.content,
+              language: d.language,
+              isDirty: d.isDirty,
+              cursor: { line: d.cursorLine || 1, col: d.cursorCol || 1 },
+            }));
 
-          // If the user disabled showWelcomeOnStartup, remove the welcome tab
-          if (settings.showWelcomeOnStartup === false) {
-            restoredDocs = restoredDocs.filter((d) => d.id !== 'welcome-tab');
-          }
+            // If the user disabled showWelcomeOnStartup, remove the welcome tab
+            if (settings.showWelcomeOnStartup === false) {
+              restoredDocs = restoredDocs.filter((d) => d.id !== 'welcome-tab');
+            }
 
-          if (restoredDocs.length > 0) {
-            const nextActiveId = restoredDocs.some((d) => d.id === session.activeDocId)
-              ? session.activeDocId
-              : restoredDocs[0].id;
+            // Remove auto-created empty clean Untitled-*.txt placeholders on startup restore
+            restoredDocs = restoredDocs.filter(
+              (d) =>
+                !(
+                  !d.path &&
+                  !d.isDirty &&
+                  !d.content &&
+                  /^untitled-\d+\.txt$/i.test(d.name)
+                )
+            );
 
-            setRestoredSession(restoredDocs, nextActiveId);
-          } else {
+            if (restoredDocs.length > 0) {
+              const nextActiveId = restoredDocs.some((d) => d.id === session.activeDocId)
+                ? session.activeDocId
+                : restoredDocs[0].id;
+
+              setRestoredSession(restoredDocs, nextActiveId);
+            } else {
+              setRestoredSession([], null);
+            }
+          } else if (settings.showWelcomeOnStartup === false) {
             setRestoredSession([], null);
-            useEditorStore.getState().createNewDocument();
           }
 
+          // 2. Always restore the last open project/folder (single-root, multi-root, or workspace file),
+          //    even if zero tabs were open when the editor was closed.
           setInitialSession(
             session.activeFolder,
             session.isSidebarOpen ?? true,
             (session.activeSidebarView as any) || 'explorer'
           );
 
-          // If a folder was active, load its contents
-          if (session.activeFolder && window.xivig.readDir) {
+          if (session.workspaceFolders && session.workspaceFolders.length > 0 && window.xivig.readDir) {
+            const entries = await Promise.all(
+              session.workspaceFolders.map(async (wf) => {
+                try {
+                  const res = await window.xivig.readDir(wf.path);
+                  return { wf, items: res.success && res.items ? res.items : [] };
+                } catch {
+                  return { wf, items: [] as Array<{ path: string; name: string; isDirectory: boolean }> };
+                }
+              })
+            );
+            const primary =
+              entries.find((e) => e.wf.path === session.activeFolder) || entries[0];
+            if (primary) {
+              const { mapRawEntriesToFileItems } = await import('../stores/fileStore');
+              const nextTrees: Record<string, any[]> = {};
+              for (const entry of entries) {
+                nextTrees[entry.wf.path] = mapRawEntriesToFileItems(entry.items);
+              }
+              useFileStore.setState({
+                currentFolderPath: primary.wf.path,
+                currentFolderName: primary.wf.name,
+                fileTree: nextTrees[primary.wf.path] || [],
+                workspaceFolders: entries.map((e) => e.wf),
+                workspaceTrees: nextTrees,
+                currentWorkspaceFile: session.currentWorkspaceFile || null,
+                isWorkspaceUntitled: Boolean(session.isWorkspaceUntitled),
+                activeSidebarView: (session.activeSidebarView as any) || 'explorer',
+                isSidebarOpen: session.isSidebarOpen ?? true,
+              });
+              useFileStore.getState().loadGitStatus();
+            }
+          } else if (session.activeFolder && window.xivig.readDir) {
             const res = await window.xivig.readDir(session.activeFolder);
             if (res.success && res.items) {
-              setCurrentFolder(session.activeFolder, res.items);
+              setCurrentFolder(session.activeFolder, res.items, { resetMultiRoot: true });
+              if (session.currentWorkspaceFile) {
+                useFileStore.setState({
+                  currentWorkspaceFile: session.currentWorkspaceFile,
+                  isWorkspaceUntitled: Boolean(session.isWorkspaceUntitled),
+                });
+              }
             }
+          } else if (session.currentWorkspaceFile) {
+            await useFileStore.getState().openWorkspaceFromFile(session.currentWorkspaceFile);
           }
-        } else {
-          // If no saved session, check showWelcomeOnStartup
-          if (settings.showWelcomeOnStartup === false) {
-            setRestoredSession([], null);
-            useEditorStore.getState().createNewDocument();
-          }
+        } else if (settings.showWelcomeOnStartup === false) {
+          setRestoredSession([], null);
         }
       } catch (err) {
         console.error('Failed to restore session:', err);
       }
-
-      loadRecentHistory();
     }
 
     initSession();
   }, []);
 
-  // Listen to Workspace file changes from chokidar
+  // Listen to Workspace file changes from chokidar (debounced to coalesce event bursts)
   useEffect(() => {
     if (window.xivig?.onWorkspaceFilesChanged) {
+      let refreshTimer: ReturnType<typeof setTimeout> | null = null;
       const unsubscribe = window.xivig.onWorkspaceFilesChanged((data) => {
-        refreshCurrentFolder();
+        if (refreshTimer) clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+          refreshTimer = null;
+          refreshCurrentFolder();
+        }, 250);
         if (data && data.path && (data.event === 'change' || data.event === 'unlink')) {
           useEditorStore.getState().handleExternalFileChange(data.path);
         }
       });
-      return unsubscribe;
+      return () => {
+        if (refreshTimer) clearTimeout(refreshTimer);
+        unsubscribe();
+      };
     }
   }, []);
 
@@ -301,6 +404,9 @@ export const App: React.FC = () => {
         activeFolder: fileState.currentFolderPath,
         isSidebarOpen: fileState.isSidebarOpen,
         activeSidebarView: fileState.activeSidebarView || 'explorer',
+        workspaceFolders: fileState.workspaceFolders,
+        currentWorkspaceFile: fileState.currentWorkspaceFile,
+        isWorkspaceUntitled: fileState.isWorkspaceUntitled,
         documents: editorState.documents.map((doc, idx) => ({
           id: doc.id,
           path: doc.path,
@@ -340,6 +446,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = async (e: KeyboardEvent) => {
       const isCtrlOrMeta = e.ctrlKey || e.metaKey;
+      const activeDoc = useEditorStore.getState().getActiveDocument();
 
       // Escape key closes modals / search
       if (e.key === 'Escape') {
@@ -571,6 +678,14 @@ export const App: React.FC = () => {
         return;
       }
 
+      // Toggle Word Wrap (Alt+Z)
+      if (!isCtrlOrMeta && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        const cur = useSettingsStore.getState().settings.wordWrap;
+        useSettingsStore.getState().updateSettings({ wordWrap: !cur });
+        return;
+      }
+
       // Find Next / Previous (F3 / Shift+F3)
       if (!isCtrlOrMeta && !e.shiftKey && e.key === 'F3') {
         e.preventDefault();
@@ -755,7 +870,7 @@ export const App: React.FC = () => {
         const contentToSave = prepareContentForSave(activeDoc.content, activeDoc.name, activeDoc.language, view);
 
         if (activeDoc.path && window.xivig?.saveFile) {
-          const res = await window.xivig.saveFile(activeDoc.path, contentToSave);
+          const res = await window.xivig.saveFile(activeDoc.path, contentToSave, activeDoc.encoding);
           if (res.success) {
             markDocumentSaved(activeDoc.id, activeDoc.path);
           }
@@ -911,7 +1026,6 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [
-    activeDoc,
     createNewDocument,
     openDocument,
     closeDocument,
@@ -1057,7 +1171,9 @@ export const App: React.FC = () => {
                 </div>
                 {isPreviewOpen && (
                   <div style={{ flex: 1, minWidth: '340px', height: '100%', overflow: 'hidden' }}>
-                    {previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />}
+                    <Suspense fallback={null}>
+                      {previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />}
+                    </Suspense>
                   </div>
                 )}
               </main>
@@ -1087,7 +1203,9 @@ export const App: React.FC = () => {
                 {/* Secondary Column */}
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
                   {isPreviewOpen ? (
-                    previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />
+                    <Suspense fallback={null}>
+                      {previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />}
+                    </Suspense>
                   ) : (
                     <>
                       <TabBar pane="secondary" />
@@ -1124,7 +1242,9 @@ export const App: React.FC = () => {
               {/* Bottom Row */}
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', overflow: 'hidden' }}>
                 {isPreviewOpen ? (
-                  previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />
+                  <Suspense fallback={null}>
+                    {previewMode === 'markdown' ? <MarkdownPreviewPane /> : <LivePreviewPane />}
+                  </Suspense>
                 ) : (
                   <>
                     <TabBar pane="secondary" />
@@ -1140,38 +1260,46 @@ export const App: React.FC = () => {
         })()}
       </div>
 
-      {/* Integrated Terminal & Bottom Panel */}
-      <BottomPanel />
+      {/* Integrated Terminal & Bottom Panel (lazy-loaded on first open, kept mounted thereafter) */}
+      {hasOpenedBottomPanel && (
+        <Suspense fallback={null}>
+          <BottomPanel />
+        </Suspense>
+      )}
 
       {!isDistractionFree && <StatusBar />}
 
-      {/* Floating Modals */}
+      {/* Instant-open Modals */}
       <CommandPalette />
       <QuickOpen />
-      <LanguageSelectorModal />
-      <ScratchFileModal />
-      <KeymapModal />
-      <WrapWithAbbreviationModal />
-      <BuildSystemModal />
-      <BracketsColorPickerModal />
-      <LoremIpsumModal />
-      <AboutModal />
-      <DiffModal />
-      <RenameSymbolModal />
-      <PeekDefinitionModal />
-      <IndexingStatusModal />
-      <RemoveLicenseModal />
-      <UpdateCheckModal />
-      <LanguageServersModal />
-      <FormattingSettingsModal isOpen={isFormattingModalOpen} onClose={closeFormattingModal} />
-      <ProjectSwitcherModal isOpen={isProjectSwitcherOpen} onClose={closeProjectSwitcherModal} />
-      <TasksModal />
-      <DebugToolbar />
-      <ThemeEditorModal isOpen={isThemeEditorOpen} onClose={closeThemeEditor} />
-      <DevToolboxModal isOpen={isDevToolboxOpen} onClose={closeDevToolbox} initialTab={devToolboxInitialTab} />
-      <DiagnosticLogModal isOpen={isDiagnosticLogOpen} onClose={closeDiagnosticLog} />
-      <CssHelpersModal isOpen={isCssHelpersOpen} onClose={closeCssHelpers} initialTab={cssHelpersInitialTab} />
-      <MarkdownTableEditorModal isOpen={isMarkdownTableEditorOpen} onClose={closeMarkdownTableEditor} />
+
+      {/* Lazy-loaded Modals (mounted only when opened) */}
+      <Suspense fallback={null}>
+        {isLanguageSelectorOpen && <LanguageSelectorModal />}
+        {isScratchModalOpen && <ScratchFileModal />}
+        {isKeymapModalOpen && <KeymapModal />}
+        {isWrapWithAbbreviationOpen && <WrapWithAbbreviationModal />}
+        {isBuildSystemModalOpen && <BuildSystemModal />}
+        {isColorPickerOpen && <BracketsColorPickerModal />}
+        {isLoremIpsumOpen && <LoremIpsumModal />}
+        {isAboutModalOpen && <AboutModal />}
+        {isDiffModalOpen && <DiffModal />}
+        {isRenameSymbolOpen && <RenameSymbolModal />}
+        {isPeekDefinitionOpen && <PeekDefinitionModal />}
+        {isIndexingStatusOpen && <IndexingStatusModal />}
+        {isRemoveLicenseOpen && <RemoveLicenseModal />}
+        {isUpdateCheckOpen && <UpdateCheckModal />}
+        {isLspModalOpen && <LanguageServersModal />}
+        {isFormattingModalOpen && <FormattingSettingsModal isOpen={isFormattingModalOpen} onClose={closeFormattingModal} />}
+        {isProjectSwitcherOpen && <ProjectSwitcherModal isOpen={isProjectSwitcherOpen} onClose={closeProjectSwitcherModal} />}
+        {isTasksModalOpen && <TasksModal />}
+        {debugSessionState !== 'stopped' && <DebugToolbar />}
+        {isThemeEditorOpen && <ThemeEditorModal isOpen={isThemeEditorOpen} onClose={closeThemeEditor} />}
+        {isDevToolboxOpen && <DevToolboxModal isOpen={isDevToolboxOpen} onClose={closeDevToolbox} initialTab={devToolboxInitialTab} />}
+        {isDiagnosticLogOpen && <DiagnosticLogModal isOpen={isDiagnosticLogOpen} onClose={closeDiagnosticLog} />}
+        {isCssHelpersOpen && <CssHelpersModal isOpen={isCssHelpersOpen} onClose={closeCssHelpers} initialTab={cssHelpersInitialTab} />}
+        {isMarkdownTableEditorOpen && <MarkdownTableEditorModal isOpen={isMarkdownTableEditorOpen} onClose={closeMarkdownTableEditor} />}
+      </Suspense>
     </div>
   );
 };

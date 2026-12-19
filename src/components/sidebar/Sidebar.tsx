@@ -67,6 +67,46 @@ function filterFileTree(items: FileItem[], query: string): FileItem[] {
   return items.map(itemMatches).filter((item): item is FileItem => item !== null);
 }
 
+/**
+ * Splits a filename into base name and extension, preserving compound extensions like `.blade.php`
+ * and keeping dotfiles like `.env` or `.gitignore` intact without a separate extension.
+ */
+function splitFileNameForDuplicate(name: string): { baseName: string; ext: string } {
+  const lower = name.toLowerCase();
+  if (lower.endsWith('.blade.php') && name.length > '.blade.php'.length) {
+    return {
+      baseName: name.slice(0, -'.blade.php'.length),
+      ext: name.slice(-'.blade.php'.length),
+    };
+  }
+  const lastDotIndex = name.lastIndexOf('.');
+  if (lastDotIndex > 0) {
+    return {
+      baseName: name.slice(0, lastDotIndex),
+      ext: name.slice(lastDotIndex),
+    };
+  }
+  return { baseName: name, ext: '' };
+}
+
+function normalizeTreePath(p: string): string {
+  return p.replace(/\\/g, '/').replace(/\/+$/, '');
+}
+
+function getParentDir(p: string): string {
+  const norm = normalizeTreePath(p);
+  const idx = norm.lastIndexOf('/');
+  if (idx <= 0) return norm;
+  // Preserve Windows drive root e.g. C:/
+  if (idx === 2 && /^[A-Za-z]:/.test(norm)) return norm.slice(0, 3);
+  return norm.slice(0, idx);
+}
+
+function isInternalSidebarDrag(dataTransfer: DataTransfer | null): boolean {
+  if (!dataTransfer) return false;
+  return Array.from(dataTransfer.types || []).includes(XIVIG_FILE_MIME);
+}
+
 export const Sidebar: React.FC = () => {
   const isSidebarOpen = useFileStore((state) => state.isSidebarOpen);
   const activeView = useFileStore((state) => state.activeSidebarView);
@@ -127,9 +167,32 @@ export const Sidebar: React.FC = () => {
   } | null>(null);
   const [renameTarget, setRenameTarget] = useState<ContextMenuTarget | null>(null);
   const [renameInput, setRenameInput] = useState('');
+  const [duplicateTarget, setDuplicateTarget] = useState<ContextMenuTarget | null>(null);
+  const [duplicateBaseInput, setDuplicateBaseInput] = useState('');
+  const [duplicateExt, setDuplicateExt] = useState('');
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [isDragOverSidebar, setIsDragOverSidebar] = useState(false);
+  const [dragOverDirPath, setDragOverDirPath] = useState<string | null>(null);
+  const [focusedPath, setFocusedPath] = useState<string | null>(null);
   const [collapsedRoots, setCollapsedRoots] = useState<Record<string, boolean>>({});
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('xivig-sidebar-width'));
+      if (Number.isFinite(saved) && saved >= 160 && saved <= 600) return saved;
+    } catch {}
+    return 250;
+  });
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const dragCounterRef = React.useRef(0);
+  const draggedItemRef = React.useRef<{ path: string; name: string; isDirectory: boolean } | null>(null);
+  const duplicateInputRef = React.useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (duplicateTarget && duplicateInputRef.current) {
+      duplicateInputRef.current.focus();
+      duplicateInputRef.current.select();
+    }
+  }, [duplicateTarget]);
 
   useEffect(() => {
     if (activeView === 'git' && isGitRepo) {
@@ -140,6 +203,29 @@ export const Sidebar: React.FC = () => {
   const visibleTree = useMemo(() => {
     return filterFileTree(fileTree, fileFilterQuery);
   }, [fileTree, fileFilterQuery]);
+
+  // Flat list of currently visible Explorer rows for keyboard navigation (ArrowUp/Down/Left/Right, Enter, F2, Delete)
+  const flattenedVisibleItems = useMemo(() => {
+    const out: FileItem[] = [];
+    const walk = (items: FileItem[]) => {
+      for (const item of items) {
+        out.push(item);
+        if (item.isDirectory && item.isExpanded && item.children && item.children.length > 0) {
+          walk(item.children);
+        }
+      }
+    };
+    if (workspaceFolders.length > 1) {
+      for (const wf of workspaceFolders) {
+        if (collapsedRoots[wf.path]) continue;
+        const raw = currentFolderPath === wf.path ? fileTree : workspaceTrees[wf.path] || [];
+        walk(filterFileTree(raw, fileFilterQuery));
+      }
+    } else {
+      walk(visibleTree);
+    }
+    return out;
+  }, [visibleTree, workspaceFolders, workspaceTrees, currentFolderPath, fileTree, fileFilterQuery, collapsedRoots]);
 
   // O(1) lookup map for Git status badges instead of O(N*M) scan per render
   const gitChangeByPath = useMemo(() => {
@@ -241,12 +327,114 @@ export const Sidebar: React.FC = () => {
     const newPath = `${parentDir}/${renameInput.trim()}`;
     const res = await window.xivig.renameFileOrFolder(renameTarget.path, newPath);
     if (res.success) {
+      useEditorStore.getState().updateMovedPaths(renameTarget.path, newPath, Boolean(renameTarget.isDirectory));
       setRenameTarget(null);
       setRenameInput('');
       await refreshCurrentFolder();
     } else {
       alert(`Rename failed: ${res.error}`);
     }
+  };
+
+  const handleDuplicateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!duplicateTarget || !window.xivig?.duplicateFile) return;
+
+    let rawBase = duplicateBaseInput.trim();
+    if (!rawBase) {
+      setDuplicateError('Please enter a file name.');
+      return;
+    }
+
+    // If user typed the extension themselves, strip it so we don't double it (e.g. foo.php.php)
+    if (duplicateExt && rawBase.toLowerCase().endsWith(duplicateExt.toLowerCase())) {
+      rawBase = rawBase.slice(0, -duplicateExt.length).trim();
+    }
+
+    if (!rawBase || /[/\\]/.test(rawBase)) {
+      setDuplicateError('Enter a valid file name without path separators.');
+      return;
+    }
+
+    const newFilename = `${rawBase}${duplicateExt}`;
+    const parentDir = getParentDir(duplicateTarget.path);
+    const newPath = `${parentDir}/${newFilename}`;
+
+    const res = await window.xivig.duplicateFile(duplicateTarget.path, newPath);
+    if (res.success) {
+      setDuplicateTarget(null);
+      setDuplicateBaseInput('');
+      setDuplicateExt('');
+      setDuplicateError(null);
+      await refreshCurrentFolder(newPath);
+      if (window.xivig?.readFile) {
+        const readRes = await window.xivig.readFile(newPath);
+        if (readRes.success && readRes.content !== undefined) {
+          openDocument({
+            path: newPath,
+            name: newFilename,
+            content: readRes.content,
+            language: newFilename,
+          });
+        }
+      }
+    } else {
+      setDuplicateError(res.error || 'Failed to duplicate file.');
+    }
+  };
+
+  const canMoveItemToDir = (
+    source: { path: string; isDirectory: boolean },
+    targetDir: string
+  ): boolean => {
+    const srcNorm = normalizeTreePath(source.path);
+    const destNorm = normalizeTreePath(targetDir);
+    if (!srcNorm || !destNorm) return false;
+    const srcParent = getParentDir(srcNorm);
+    // Already in this directory
+    if (srcParent.toLowerCase() === destNorm.toLowerCase()) return false;
+    // Cannot move a folder into itself or one of its descendants
+    if (source.isDirectory) {
+      if (srcNorm.toLowerCase() === destNorm.toLowerCase()) return false;
+      if (destNorm.toLowerCase().startsWith(`${srcNorm.toLowerCase()}/`)) return false;
+    }
+    return true;
+  };
+
+  const moveDraggedItemToDir = async (
+    dataTransfer: DataTransfer,
+    targetDir: string
+  ): Promise<boolean> => {
+    let source = draggedItemRef.current;
+    if (!source) {
+      const raw = dataTransfer.getData(XIVIG_FILE_MIME);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed?.path && parsed?.name) {
+            source = {
+              path: parsed.path,
+              name: parsed.name,
+              isDirectory: Boolean(parsed.isDirectory),
+            };
+          }
+        } catch {}
+      }
+    }
+
+    if (!source || !window.xivig?.renameFileOrFolder) return false;
+    if (!canMoveItemToDir(source, targetDir)) return false;
+
+    const cleanDestDir = normalizeTreePath(targetDir);
+    const destPath = `${cleanDestDir}/${source.name}`;
+    const res = await window.xivig.renameFileOrFolder(source.path, destPath);
+    if (res.success) {
+      useEditorStore.getState().updateMovedPaths(source.path, destPath, source.isDirectory);
+      await refreshCurrentFolder(destPath);
+      return true;
+    }
+    alert(`Failed to move "${source.name}": ${res.error || 'Unknown error'}`);
+    return false;
   };
 
   const handleFileClick = async (item: FileItem) => {
@@ -290,6 +478,7 @@ export const Sidebar: React.FC = () => {
             name: item.name,
             content: res.content,
             language: item.name,
+            encoding: res.encoding,
           });
         } else if (!res.success && res.error) {
           console.warn('[Sidebar] Failed to read file:', res.error);
@@ -301,23 +490,76 @@ export const Sidebar: React.FC = () => {
   const renderTree = (items: FileItem[], depth = 0) => {
     return items.map((item) => {
       const paddingLeft = 14 + depth * 14;
+      const isFocused = focusedPath === item.path;
+      const targetDirForItem = item.isDirectory ? item.path : getParentDir(item.path);
+      const isDropTarget =
+        dragOverDirPath !== null &&
+        normalizeTreePath(dragOverDirPath).toLowerCase() === normalizeTreePath(targetDirForItem).toLowerCase() &&
+        item.isDirectory;
 
       return (
-        <div key={item.path} className="tree-row-wrapper" style={{ position: 'relative' }}>
+        <div
+          key={item.path}
+          className="tree-row-wrapper"
+          style={{ position: 'relative' }}
+          onDragOver={(e) => {
+            if (!draggedItemRef.current && !isInternalSidebarDrag(e.dataTransfer)) return;
+            const source = draggedItemRef.current;
+            if (source && !canMoveItemToDir(source, targetDirForItem)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.dropEffect = 'move';
+            if (item.isDirectory) {
+              setDragOverDirPath(item.path);
+            } else {
+              setDragOverDirPath(targetDirForItem);
+            }
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              if (
+                dragOverDirPath &&
+                normalizeTreePath(dragOverDirPath).toLowerCase() === normalizeTreePath(targetDirForItem).toLowerCase()
+              ) {
+                setDragOverDirPath(null);
+              }
+            }
+          }}
+          onDrop={async (e) => {
+            if (!draggedItemRef.current && !isInternalSidebarDrag(e.dataTransfer)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setDragOverDirPath(null);
+            setIsDragOverSidebar(false);
+            dragCounterRef.current = 0;
+            await moveDraggedItemToDir(e.dataTransfer, targetDirForItem);
+            draggedItemRef.current = null;
+          }}
+        >
           <div
+            data-tree-path={item.path}
             draggable
             onDragStart={(e) => {
-              e.dataTransfer.setData(
-                XIVIG_FILE_MIME,
-                JSON.stringify({ path: item.path, name: item.name, isDirectory: item.isDirectory })
-              );
+              const payload = { path: item.path, name: item.name, isDirectory: item.isDirectory };
+              draggedItemRef.current = payload;
+              e.dataTransfer.setData(XIVIG_FILE_MIME, JSON.stringify(payload));
               e.dataTransfer.setData('text/plain', item.path);
               e.dataTransfer.effectAllowed = 'copyMove';
             }}
-            onClick={() => handleFileClick(item)}
+            onDragEnd={() => {
+              draggedItemRef.current = null;
+              setDragOverDirPath(null);
+              setIsDragOverSidebar(false);
+              dragCounterRef.current = 0;
+            }}
+            onClick={() => {
+              setFocusedPath(item.path);
+              handleFileClick(item);
+            }}
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              setFocusedPath(item.path);
               setContextMenu({
                 x: e.clientX,
                 y: e.clientY,
@@ -328,14 +570,28 @@ export const Sidebar: React.FC = () => {
             style={{
               ...treeItemStyle,
               paddingLeft: `${paddingLeft}px`,
+              backgroundColor: isDropTarget
+                ? 'rgba(108, 140, 255, 0.22)'
+                : isFocused
+                ? 'var(--xivig-surface-hover)'
+                : undefined,
+              outline: isDropTarget
+                ? '1px solid var(--xivig-accent, #6c8cff)'
+                : isFocused
+                ? '1px solid rgba(108, 140, 255, 0.45)'
+                : undefined,
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'var(--xivig-surface-hover)';
+              if (!isDropTarget && !isFocused) {
+                e.currentTarget.style.backgroundColor = 'var(--xivig-surface-hover)';
+              }
               const btns = e.currentTarget.querySelectorAll('.item-action-btn');
               btns.forEach((btn: any) => (btn.style.display = 'flex'));
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent';
+              if (!isDropTarget && !isFocused) {
+                e.currentTarget.style.backgroundColor = 'transparent';
+              }
               const btns = e.currentTarget.querySelectorAll('.item-action-btn');
               btns.forEach((btn: any) => (btn.style.display = 'none'));
             }}
@@ -466,6 +722,7 @@ export const Sidebar: React.FC = () => {
   };
 
   const handleSidebarDragEnter = (e: React.DragEvent<HTMLElement>) => {
+    if (draggedItemRef.current || isInternalSidebarDrag(e.dataTransfer)) return;
     if (!isSupportedDragPayload(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -474,6 +731,16 @@ export const Sidebar: React.FC = () => {
   };
 
   const handleSidebarDragOver = (e: React.DragEvent<HTMLElement>) => {
+    // Internal sidebar drag -> allow dropping onto workspace root empty area
+    if (draggedItemRef.current || isInternalSidebarDrag(e.dataTransfer)) {
+      if (currentFolderPath && (!draggedItemRef.current || canMoveItemToDir(draggedItemRef.current, currentFolderPath))) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'move';
+        setDragOverDirPath(currentFolderPath);
+      }
+      return;
+    }
     if (!isSupportedDragPayload(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -481,6 +748,9 @@ export const Sidebar: React.FC = () => {
   };
 
   const handleSidebarDragLeave = (e: React.DragEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setDragOverDirPath(null);
+    }
     if (!isDragOverSidebar) return;
     e.preventDefault();
     e.stopPropagation();
@@ -495,7 +765,131 @@ export const Sidebar: React.FC = () => {
     e.stopPropagation();
     dragCounterRef.current = 0;
     setIsDragOverSidebar(false);
+    setDragOverDirPath(null);
+
+    if (draggedItemRef.current || isInternalSidebarDrag(e.dataTransfer)) {
+      if (currentFolderPath) {
+        await moveDraggedItemToDir(e.dataTransfer, currentFolderPath);
+      }
+      draggedItemRef.current = null;
+      return;
+    }
+
     await handleDropTransfer(e.dataTransfer, 'sidebar');
+  };
+
+  const handleResizeStart = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+    setIsResizingSidebar(true);
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const next = Math.max(160, Math.min(600, startWidth + (moveEvent.clientX - startX)));
+      setSidebarWidth(next);
+    };
+
+    const onMouseUp = (upEvent: MouseEvent) => {
+      setIsResizingSidebar(false);
+      const finalWidth = Math.max(160, Math.min(600, startWidth + (upEvent.clientX - startX)));
+      try {
+        localStorage.setItem('xivig-sidebar-width', String(finalWidth));
+      } catch {}
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  };
+
+  const scrollFocusedIntoView = (targetPath: string) => {
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-tree-path="${targetPath.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]`);
+      el?.scrollIntoView?.({ block: 'nearest' });
+    });
+  };
+
+  const handleExplorerKeyDown = async (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (activeView !== 'explorer') return;
+    if (
+      e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLTextAreaElement ||
+      e.target instanceof HTMLSelectElement
+    ) {
+      return;
+    }
+    if (flattenedVisibleItems.length === 0) return;
+
+    const currentIdx = focusedPath
+      ? flattenedVisibleItems.findIndex((i) => i.path === focusedPath)
+      : -1;
+    const currentItem = currentIdx >= 0 ? flattenedVisibleItems[currentIdx] : undefined;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextIdx = Math.min(flattenedVisibleItems.length - 1, currentIdx + 1);
+      const nextPath = flattenedVisibleItems[nextIdx].path;
+      setFocusedPath(nextPath);
+      scrollFocusedIntoView(nextPath);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prevIdx = currentIdx <= 0 ? 0 : currentIdx - 1;
+      const prevPath = flattenedVisibleItems[prevIdx].path;
+      setFocusedPath(prevPath);
+      scrollFocusedIntoView(prevPath);
+    } else if (e.key === 'ArrowRight' && currentItem) {
+      e.preventDefault();
+      if (currentItem.isDirectory) {
+        if (!currentItem.isExpanded) {
+          await handleFileClick(currentItem);
+        } else if (currentItem.children && currentItem.children.length > 0) {
+          const nextPath = flattenedVisibleItems[currentIdx + 1]?.path;
+          if (nextPath) {
+            setFocusedPath(nextPath);
+            scrollFocusedIntoView(nextPath);
+          }
+        }
+      }
+    } else if (e.key === 'ArrowLeft' && currentItem) {
+      e.preventDefault();
+      if (currentItem.isDirectory && currentItem.isExpanded) {
+        toggleFolderExpanded(currentItem.path);
+      } else {
+        const parentDir = getParentDir(currentItem.path);
+        const parentItem = flattenedVisibleItems.find(
+          (i) => normalizeTreePath(i.path).toLowerCase() === parentDir.toLowerCase()
+        );
+        if (parentItem) {
+          setFocusedPath(parentItem.path);
+          scrollFocusedIntoView(parentItem.path);
+        }
+      }
+    } else if (e.key === 'Enter' && currentItem) {
+      e.preventDefault();
+      await handleFileClick(currentItem);
+    } else if (e.key === 'F2' && currentItem) {
+      e.preventDefault();
+      setRenameTarget({
+        name: currentItem.name,
+        path: currentItem.path,
+        isDirectory: currentItem.isDirectory,
+      });
+      setRenameInput(currentItem.name);
+    } else if (e.key === 'Delete' && currentItem) {
+      e.preventDefault();
+      const confirmed = confirm(`Are you sure you want to delete "${currentItem.name}"?`);
+      if (confirmed && window.xivig?.deleteFileOrFolder) {
+        const res = await window.xivig.deleteFileOrFolder(currentItem.path);
+        if (res.success) {
+          setFocusedPath(null);
+          await refreshCurrentFolder();
+        } else {
+          alert(`Failed to delete: ${res.error}`);
+        }
+      }
+    }
   };
 
   return (
@@ -507,9 +901,41 @@ export const Sidebar: React.FC = () => {
       onDrop={handleSidebarDrop}
       style={{
         ...sidebarContainerStyle,
+        width: `${sidebarWidth}px`,
+        flexShrink: 0,
         position: 'relative',
       }}
     >
+      {/* Right-edge resize handle (double-click to reset) */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        title="Drag to resize sidebar (Double-click to reset)"
+        onMouseDown={handleResizeStart}
+        onDoubleClick={() => {
+          setSidebarWidth(250);
+          try {
+            localStorage.setItem('xivig-sidebar-width', '250');
+          } catch {}
+        }}
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: -2,
+          bottom: 0,
+          width: '4px',
+          cursor: 'col-resize',
+          zIndex: 60,
+          backgroundColor: isResizingSidebar ? 'var(--xivig-accent, #6c8cff)' : 'transparent',
+          transition: 'background-color 0.12s ease',
+        }}
+        onMouseEnter={(e) => {
+          if (!isResizingSidebar) e.currentTarget.style.backgroundColor = 'rgba(108, 140, 255, 0.45)';
+        }}
+        onMouseLeave={(e) => {
+          if (!isResizingSidebar) e.currentTarget.style.backgroundColor = 'transparent';
+        }}
+      />
       {isDragOverSidebar && (
         <div style={sidebarDropOverlayStyle}>
           <div style={sidebarDropBadgeStyle}>
@@ -663,7 +1089,9 @@ export const Sidebar: React.FC = () => {
       {/* Content */}
       <div
         data-testid="sidebar-content"
-        style={sidebarContentStyle}
+        tabIndex={activeView === 'explorer' ? 0 : undefined}
+        onKeyDown={handleExplorerKeyDown}
+        style={{ ...sidebarContentStyle, outline: 'none' }}
         onContextMenu={handleSidebarBlankContextMenu}
       >
         {activeView === 'explorer' && (
@@ -675,10 +1103,40 @@ export const Sidebar: React.FC = () => {
                   const rawRootTree = isPrimary ? fileTree : workspaceTrees[wf.path] || [];
                   const filteredRootTree = filterFileTree(rawRootTree, fileFilterQuery);
                   const isCollapsed = Boolean(collapsedRoots[wf.path]);
+                  const isRootDropTarget =
+                    dragOverDirPath !== null &&
+                    normalizeTreePath(dragOverDirPath).toLowerCase() === normalizeTreePath(wf.path).toLowerCase();
                   return (
-                    <div key={wf.path} style={{ marginBottom: '4px' }}>
+                    <div
+                      key={wf.path}
+                      style={{ marginBottom: '4px' }}
+                      onDragOver={(e) => {
+                        if (!draggedItemRef.current && !isInternalSidebarDrag(e.dataTransfer)) return;
+                        if (draggedItemRef.current && !canMoveItemToDir(draggedItemRef.current, wf.path)) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.dataTransfer.dropEffect = 'move';
+                        setDragOverDirPath(wf.path);
+                      }}
+                      onDrop={async (e) => {
+                        if (!draggedItemRef.current && !isInternalSidebarDrag(e.dataTransfer)) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDragOverDirPath(null);
+                        setIsDragOverSidebar(false);
+                        dragCounterRef.current = 0;
+                        await moveDraggedItemToDir(e.dataTransfer, wf.path);
+                        draggedItemRef.current = null;
+                      }}
+                    >
                       <div
-                        style={{ ...projectTitleSectionStyle, justifyContent: 'space-between' }}
+                        style={{
+                          ...projectTitleSectionStyle,
+                          justifyContent: 'space-between',
+                          backgroundColor: isRootDropTarget ? 'rgba(108, 140, 255, 0.22)' : undefined,
+                          outline: isRootDropTarget ? '1px solid var(--xivig-accent, #6c8cff)' : undefined,
+                          borderRadius: '4px',
+                        }}
                         onClick={() =>
                           setCollapsedRoots((prev) => ({ ...prev, [wf.path]: !prev[wf.path] }))
                         }
@@ -727,7 +1185,22 @@ export const Sidebar: React.FC = () => {
               </div>
             ) : currentFolderPath ? (
               <div>
-                <div style={projectTitleSectionStyle}>
+                <div
+                  style={{
+                    ...projectTitleSectionStyle,
+                    backgroundColor:
+                      dragOverDirPath !== null &&
+                      normalizeTreePath(dragOverDirPath).toLowerCase() === normalizeTreePath(currentFolderPath).toLowerCase()
+                        ? 'rgba(108, 140, 255, 0.22)'
+                        : undefined,
+                    outline:
+                      dragOverDirPath !== null &&
+                      normalizeTreePath(dragOverDirPath).toLowerCase() === normalizeTreePath(currentFolderPath).toLowerCase()
+                        ? '1px solid var(--xivig-accent, #6c8cff)'
+                        : undefined,
+                    borderRadius: '4px',
+                  }}
+                >
                   <ChevronDown size={13} style={{ marginRight: '4px' }} />
                   <span style={projectNameStyle}>{currentFolderName}</span>
                 </div>
@@ -1213,6 +1686,13 @@ export const Sidebar: React.FC = () => {
             setRenameTarget(target);
             setRenameInput(target.name);
           }}
+          onDuplicate={(target) => {
+            const { baseName, ext } = splitFileNameForDuplicate(target.name);
+            setDuplicateTarget(target);
+            setDuplicateBaseInput(`${baseName} copy`);
+            setDuplicateExt(ext);
+            setDuplicateError(null);
+          }}
           onNewFile={(dir) => {
             setPromptType('file');
             setPromptTargetDir(dir);
@@ -1301,6 +1781,149 @@ export const Sidebar: React.FC = () => {
                 }}
               >
                 Rename
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Duplicate File Prompt Modal (retains original extension) */}
+      {duplicateTarget && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 99999,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          onClick={() => {
+            setDuplicateTarget(null);
+            setDuplicateError(null);
+          }}
+        >
+          <form
+            onSubmit={handleDuplicateSubmit}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setDuplicateTarget(null);
+                setDuplicateError(null);
+              }
+            }}
+            style={{
+              backgroundColor: '#202228',
+              border: '1px solid #363945',
+              borderRadius: '6px',
+              padding: '16px',
+              width: '340px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: '#fff' }}>Duplicate File</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDuplicateTarget(null);
+                  setDuplicateError(null);
+                }}
+                style={{ color: '#888' }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div style={{ fontSize: '11px', color: '#9ca3af', marginBottom: '8px' }}>
+              Enter a new name for the copy of <strong>{duplicateTarget.name}</strong>
+              {duplicateExt ? ` (extension ${duplicateExt} will be retained)` : ''}:
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'stretch',
+                marginBottom: duplicateError ? '6px' : '12px',
+              }}
+            >
+              <input
+                ref={duplicateInputRef}
+                autoFocus
+                type="text"
+                value={duplicateBaseInput}
+                onChange={(e) => {
+                  setDuplicateBaseInput(e.target.value);
+                  if (duplicateError) setDuplicateError(null);
+                }}
+                aria-label="Duplicate file name"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  backgroundColor: '#17191f',
+                  border: '1px solid #3c404d',
+                  borderRight: duplicateExt ? 'none' : '1px solid #3c404d',
+                  borderRadius: duplicateExt ? '4px 0 0 4px' : '4px',
+                  padding: '6px 10px',
+                  color: '#fff',
+                  fontSize: '12px',
+                  outline: 'none',
+                }}
+              />
+              {duplicateExt && (
+                <span
+                  data-testid="duplicate-file-extension"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '0 8px',
+                    backgroundColor: '#2a2d37',
+                    border: '1px solid #3c404d',
+                    borderRadius: '0 4px 4px 0',
+                    color: '#a5b4fc',
+                    fontSize: '12px',
+                    fontFamily: 'var(--xivig-font-mono)',
+                    userSelect: 'none',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {duplicateExt}
+                </span>
+              )}
+            </div>
+            {duplicateError && (
+              <div style={{ fontSize: '11px', color: '#ef6464', marginBottom: '10px' }}>
+                {duplicateError}
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setDuplicateTarget(null);
+                  setDuplicateError(null);
+                }}
+                style={{
+                  padding: '5px 12px',
+                  borderRadius: '4px',
+                  backgroundColor: 'transparent',
+                  color: '#aaa',
+                  fontSize: '12px',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                style={{
+                  padding: '5px 14px',
+                  borderRadius: '4px',
+                  backgroundColor: 'var(--xivig-accent)',
+                  color: '#fff',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                Duplicate
               </button>
             </div>
           </form>

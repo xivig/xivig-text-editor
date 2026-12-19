@@ -13,11 +13,29 @@ export const ProjectSwitcherModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const workspaceFolders = useFileStore((state) => state.workspaceFolders);
   const addWorkspaceFolder = useFileStore((state) => state.addWorkspaceFolder);
   const removeWorkspaceFolder = useFileStore((state) => state.removeWorkspaceFolder);
+  const openWorkspaceFromFile = useFileStore((state) => state.openWorkspaceFromFile);
+  const setCurrentFolder = useFileStore((state) => state.setCurrentFolder);
   const trustedWorkspaces = useFileStore((state) => state.trustedWorkspaces);
   const setWorkspaceTrust = useFileStore((state) => state.setWorkspaceTrust);
   const [filter, setFilter] = useState('');
 
   if (!isOpen) return null;
+
+  const handleSelectWorkspace = async (item: { path: string; name: string }) => {
+    if (
+      item.path.endsWith('.code-workspace') ||
+      item.path.endsWith('.xivig-workspace') ||
+      item.name.includes('(Workspace)')
+    ) {
+      await openWorkspaceFromFile(item.path);
+    } else if (window.xivig?.readDir) {
+      const res = await window.xivig.readDir(item.path);
+      if (res.success && res.items) {
+        setCurrentFolder(item.path, res.items, { resetMultiRoot: true });
+      }
+    }
+    onClose();
+  };
 
   const handleOpenFolder = async () => {
     if (window.xivig?.openFolderDialog) {
@@ -92,6 +110,13 @@ export const ProjectSwitcherModal: React.FC<Props> = ({ isOpen, onClose }) => {
             placeholder="Search recent projects and folders..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                onClose();
+              } else if (e.key === 'Enter' && filteredRecents.length > 0) {
+                handleSelectWorkspace(filteredRecents[0]);
+              }
+            }}
             style={{
               flex: 1,
               backgroundColor: 'var(--xivig-surface, #1d2028)',
@@ -174,12 +199,14 @@ export const ProjectSwitcherModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 return (
                   <div
                     key={item.path}
+                    onClick={() => handleSelectWorkspace(item)}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       padding: '8px 12px',
                       borderRadius: '4px',
+                      cursor: 'pointer',
                       backgroundColor: isCurrent ? 'rgba(108, 140, 255, 0.1)' : 'var(--xivig-surface, #1d2028)',
                       border: isCurrent ? '1px solid rgba(108, 140, 255, 0.3)' : '1px solid transparent',
                     }}
@@ -200,7 +227,10 @@ export const ProjectSwitcherModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <button
-                        onClick={() => setWorkspaceTrust(item.path, !isTrusted)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setWorkspaceTrust(item.path, !isTrusted);
+                        }}
                         title={isTrusted ? 'Workspace is Trusted (Click to set Restricted)' : 'Workspace is Restricted (Click to Trust)'}
                         style={{
                           background: 'none',

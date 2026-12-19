@@ -21,6 +21,9 @@ export interface SavedSession {
   isSidebarOpen: boolean;
   activeSidebarView: string;
   documents: SavedDocumentState[];
+  workspaceFolders?: Array<{ path: string; name: string }>;
+  currentWorkspaceFile?: string | null;
+  isWorkspaceUntitled?: boolean;
 }
 
 export interface RecentItem {
@@ -100,12 +103,31 @@ function validateSavedSession(rawSession: any): SavedSession | null {
     }
   }
 
+  const workspaceFolders: Array<{ path: string; name: string }> = [];
+  if (Array.isArray(rawSession.workspaceFolders)) {
+    for (const wf of rawSession.workspaceFolders) {
+      if (wf && typeof wf === 'object' && typeof wf.path === 'string' && wf.path.trim()) {
+        const cleanPath = wf.path.trim();
+        const name = typeof wf.name === 'string' && wf.name.trim()
+          ? wf.name.trim()
+          : path.basename(cleanPath) || cleanPath;
+        workspaceFolders.push({ path: cleanPath, name });
+      }
+    }
+  }
+
   return {
     activeDocId: typeof rawSession.activeDocId === 'string' ? rawSession.activeDocId : null,
     activeFolder: typeof rawSession.activeFolder === 'string' ? rawSession.activeFolder : null,
     isSidebarOpen: typeof rawSession.isSidebarOpen === 'boolean' ? rawSession.isSidebarOpen : true,
     activeSidebarView: typeof rawSession.activeSidebarView === 'string' ? rawSession.activeSidebarView : 'explorer',
     documents,
+    workspaceFolders: workspaceFolders.length > 0 ? workspaceFolders : undefined,
+    currentWorkspaceFile:
+      typeof rawSession.currentWorkspaceFile === 'string' && rawSession.currentWorkspaceFile.trim()
+        ? rawSession.currentWorkspaceFile.trim()
+        : null,
+    isWorkspaceUntitled: Boolean(rawSession.isWorkspaceUntitled),
   };
 }
 
@@ -202,7 +224,7 @@ async function schedulePersist(): Promise<boolean> {
       await fsPromises.mkdir(parentDir, { recursive: true });
 
       inMemoryStore.lastCheckpoint = new Date().toISOString();
-      const payload = JSON.stringify(inMemoryStore, null, 2);
+      const payload = JSON.stringify(inMemoryStore);
       const tmp = `${storeFile}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`;
 
       await fsPromises.writeFile(tmp, payload, 'utf-8');

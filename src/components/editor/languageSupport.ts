@@ -512,14 +512,515 @@ export const yamlLanguage = StreamLanguage.define<{ inDoc: boolean }>({
 });
 
 // -------------------------------------------------------------
-// 7. PHP Stream Language
+// 7. PHP Stream Language & Mixed HTML/CSS/JS/PHP Language
 // -------------------------------------------------------------
 const PHP_KEYWORDS = new Set([
-  'function', 'class', 'extends', 'implements', 'public', 'private', 'protected',
-  'static', 'return', 'if', 'else', 'elseif', 'while', 'for', 'foreach', 'as',
-  'switch', 'case', 'default', 'break', 'continue', 'new', 'try', 'catch', 'finally',
-  'throw', 'namespace', 'use', 'echo', 'print', 'array', 'die', 'exit', 'var', 'const',
+  'abstract', 'and', 'array', 'as', 'break', 'callable', 'case', 'catch', 'class',
+  'clone', 'const', 'continue', 'declare', 'default', 'die', 'do', 'echo', 'else',
+  'elseif', 'empty', 'enddeclare', 'endfor', 'endforeach', 'endif', 'endswitch',
+  'endwhile', 'enum', 'eval', 'exit', 'extends', 'final', 'finally', 'fn', 'for',
+  'foreach', 'function', 'global', 'goto', 'if', 'implements', 'include',
+  'include_once', 'instanceof', 'insteadof', 'interface', 'isset', 'list', 'match',
+  'namespace', 'new', 'or', 'print', 'private', 'protected', 'public', 'readonly',
+  'require', 'require_once', 'return', 'static', 'switch', 'throw', 'trait', 'try',
+  'unset', 'use', 'var', 'while', 'xor', 'yield', 'from', 'self', 'parent',
 ]);
+
+const JS_EMBEDDED_KEYWORDS = new Set([
+  'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue',
+  'debugger', 'default', 'delete', 'do', 'else', 'export', 'extends', 'finally',
+  'for', 'from', 'function', 'if', 'import', 'in', 'instanceof', 'let', 'new',
+  'of', 'return', 'static', 'super', 'switch', 'this', 'throw', 'try', 'typeof',
+  'var', 'void', 'while', 'with', 'yield',
+]);
+
+const PHP_TAG_REGEX = /<\?(?:php(?=\s|$|\(|\/|\*)|=|\s|$)/i;
+
+/**
+ * Returns true if the given content contains PHP opening tags (`<?php`, `<?=`, or `<? `).
+ */
+export function containsPhpCode(content?: string): boolean {
+  if (!content || content.indexOf('<?') === -1) return false;
+  return PHP_TAG_REGEX.test(content);
+}
+
+/**
+ * Consumes a quoted string in chunked regex steps without backtracking so long
+ * single- or multi-line strings never stall or lose highlighting.
+ * Returns true if the closing quote was found before end of line.
+ */
+function consumeQuotedString(stream: StringStream, quote: string): boolean {
+  const chunkRe =
+    quote === '"' ? /^[^"\\]+/ : quote === "'" ? /^[^'\\]+/ : /^[^`\\]+/;
+  while (!stream.eol()) {
+    if (stream.match(chunkRe)) continue;
+    const ch = stream.next();
+    if (ch === '\\') {
+      if (!stream.eol()) stream.next();
+    } else if (ch === quote) {
+      return true;
+    }
+  }
+  return false;
+}
+
+type HtmlPhpMode = 'html' | 'tag' | 'attr-double' | 'attr-single' | 'html-comment' | 'style' | 'script' | 'php';
+
+interface HtmlPhpParserState {
+  mode: HtmlPhpMode;
+  phpReturnMode: Exclude<HtmlPhpMode, 'php'>;
+  inBlockComment: boolean;
+  inString: '"' | "'" | '`' | false;
+  heredocTag: string | null;
+  pendingEmbedded: 'style' | 'script' | null;
+  braceDepth: number;
+  expectTagName: boolean;
+  isClosingTag: boolean;
+}
+
+function tryEnterPhp(stream: StringStream, state: HtmlPhpParserState): string | null {
+  if (stream.match(/^<\?(?:php(?=\s|$|\(|\/|\*)|=|\s|$)/i)) {
+    state.phpReturnMode = state.mode === 'php' ? 'html' : state.mode;
+    state.mode = 'php';
+    state.inBlockComment = false;
+    state.inString = false;
+    state.heredocTag = null;
+    return 'meta';
+  }
+  return null;
+}
+
+/**
+ * Mixed HTML + CSS + JavaScript + PHP StreamLanguage.
+ * Avoids @lezer/html parse corruption caused by `<?php ... ?>` blocks containing `>`, `<`,
+ * `->`, `=>`, quotes, or HTML strings, and safely handles very long text/strings at any position.
+ */
+export const phpHtmlLanguage = StreamLanguage.define<HtmlPhpParserState>({
+  name: 'php-html',
+  startState: (): HtmlPhpParserState => ({
+    mode: 'html',
+    phpReturnMode: 'html',
+    inBlockComment: false,
+    inString: false,
+    heredocTag: null,
+    pendingEmbedded: null,
+    braceDepth: 0,
+    expectTagName: false,
+    isClosingTag: false,
+  }),
+  copyState: (state: HtmlPhpParserState): HtmlPhpParserState => ({ ...state }),
+  token(stream: StringStream, state: HtmlPhpParserState): string | null {
+    // ---------------- PHP MODE ----------------
+    if (state.mode === 'php') {
+      if (state.heredocTag) {
+        if (stream.sol()) {
+          const endMatch = stream.match(/^[ \t]*([a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*)\b/);
+          if (endMatch && Array.isArray(endMatch) && endMatch[1] === state.heredocTag) {
+            state.heredocTag = null;
+            return 'string';
+          }
+        }
+        stream.skipToEnd();
+        return 'string';
+      }
+
+      if (state.inBlockComment) {
+        while (!stream.eol()) {
+          if (stream.match('*/')) {
+            state.inBlockComment = false;
+            break;
+          }
+          stream.next();
+        }
+        return 'blockComment';
+      }
+
+      if (state.inString) {
+        if (consumeQuotedString(stream, state.inString)) {
+          state.inString = false;
+        }
+        return 'string';
+      }
+
+      if (stream.eatSpace()) return null;
+
+      if (stream.match('?>')) {
+        state.mode = state.phpReturnMode;
+        return 'meta';
+      }
+
+      // PHP 8 attribute #[...]
+      if (stream.match('#[')) {
+        return 'meta';
+      }
+
+      // Line comments stop before closing `?>` tag
+      if (stream.match('//') || stream.peek() === '#') {
+        while (!stream.eol()) {
+          if (stream.match('?>', false)) break;
+          stream.next();
+        }
+        return 'lineComment';
+      }
+
+      if (stream.match('/*')) {
+        state.inBlockComment = true;
+        while (!stream.eol()) {
+          if (stream.match('*/')) {
+            state.inBlockComment = false;
+            break;
+          }
+          stream.next();
+        }
+        return 'blockComment';
+      }
+
+      // Heredoc / Nowdoc
+      const hdMatch = stream.match(/^<<<[ \t]*(?:'([a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*)'|"([a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*)"|([a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*))/);
+      if (hdMatch && Array.isArray(hdMatch)) {
+        state.heredocTag = hdMatch[1] || hdMatch[2] || hdMatch[3] || null;
+        stream.skipToEnd();
+        return 'string';
+      }
+
+      // Quoted strings (multiline-safe, backtracking-free)
+      const ch = stream.peek();
+      if (ch === '"' || ch === "'") {
+        stream.next();
+        if (!consumeQuotedString(stream, ch)) {
+          state.inString = ch;
+        }
+        return 'string';
+      }
+
+      // PHP variables
+      if (stream.match(/^\$[a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*/)) {
+        return 'variableName';
+      }
+
+      // Numbers (hex, binary, octal, float, int)
+      if (
+        stream.match(/^0x[0-9a-fA-F_]+/i) ||
+        stream.match(/^0b[01_]+/i) ||
+        stream.match(/^0o[0-7_]+/i) ||
+        stream.match(/^\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?\d+)?/)
+      ) {
+        return 'number';
+      }
+
+      if (stream.eat('{')) {
+        state.braceDepth++;
+        return 'bracket';
+      }
+      if (stream.eat('}')) {
+        state.braceDepth = Math.max(0, state.braceDepth - 1);
+        return 'bracket';
+      }
+      if (stream.match(/^[()[\]]/)) {
+        return 'bracket';
+      }
+
+      if (stream.match(/^(?:\?->|->|=>|::|<=>|\?\?=|\?\?|===|!==|==|!=|<>|<=|>=|\+\+|--|&&|\|\||\*\*|\.\.\.|\+=|-=|\*=|\/=|%=|\.=|[-+*/%&|^!=<>?~:;.,@])/)) {
+        return 'operator';
+      }
+
+      const idMatch = stream.match(/^[a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*/);
+      if (idMatch) {
+        const word = stream.current();
+        const lower = word.toLowerCase();
+        if (PHP_KEYWORDS.has(lower)) return 'keyword';
+        if (lower === 'true' || lower === 'false' || lower === 'null') return 'atom';
+        if (/^[A-Z]/.test(word)) return 'className';
+        return 'variableName';
+      }
+
+      stream.next();
+      return null;
+    }
+
+    // ---------------- HTML COMMENT MODE ----------------
+    if (state.mode === 'html-comment') {
+      while (!stream.eol()) {
+        if (stream.match('-->')) {
+          state.mode = 'html';
+          break;
+        }
+        stream.next();
+      }
+      return 'comment';
+    }
+
+    // ---------------- ATTRIBUTE STRING MODES ----------------
+    if (state.mode === 'attr-double' || state.mode === 'attr-single') {
+      const phpTok = tryEnterPhp(stream, state);
+      if (phpTok) return phpTok;
+
+      const quote = state.mode === 'attr-double' ? '"' : "'";
+      if (stream.eat(quote)) {
+        state.mode = 'tag';
+        return 'string';
+      }
+      let escaped = false;
+      while (!stream.eol()) {
+        if (!escaped && stream.match(/^<\?(?:php(?=\s|$|\(|\/|\*)|=|\s|$)/i, false)) {
+          break;
+        }
+        const c = stream.next();
+        if (escaped) {
+          escaped = false;
+        } else if (c === '\\') {
+          escaped = true;
+        } else if (c === quote) {
+          state.mode = 'tag';
+          break;
+        }
+      }
+      return 'string';
+    }
+
+    // ---------------- STYLE MODE ----------------
+    if (state.mode === 'style') {
+      if (state.inBlockComment) {
+        while (!stream.eol()) {
+          if (stream.match('*/')) {
+            state.inBlockComment = false;
+            break;
+          }
+          stream.next();
+        }
+        return 'blockComment';
+      }
+
+      const phpTok = tryEnterPhp(stream, state);
+      if (phpTok) return phpTok;
+
+      if (stream.match(/^<\/style\s*>/i)) {
+        state.mode = 'html';
+        return 'tagName';
+      }
+
+      if (stream.eatSpace()) return null;
+
+      if (stream.match('/*')) {
+        state.inBlockComment = true;
+        while (!stream.eol()) {
+          if (stream.match('*/')) {
+            state.inBlockComment = false;
+            break;
+          }
+          stream.next();
+        }
+        return 'blockComment';
+      }
+
+      const ch = stream.peek();
+      if (ch === '"' || ch === "'") {
+        stream.next();
+        consumeQuotedString(stream, ch);
+        return 'string';
+      }
+      if (stream.match(/^#[0-9a-fA-F]{3,8}\b/)) return 'color';
+      if (stream.match(/^@[a-zA-Z-]+/)) return 'keyword';
+      if (stream.match(/^--[a-zA-Z0-9-]+/)) return 'variableName';
+      if (stream.match(/^[a-zA-Z-]+(?=\s*:)/)) return 'propertyName';
+      if (stream.match(/^-?\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|vmin|vmax|s|ms|deg|fr|pt|ch|ex)?/)) return 'number';
+      if (stream.match(/^[{}()[\]]/)) return 'bracket';
+      if (stream.match(/^[:;,>+~*=!]/)) return 'operator';
+      if (stream.match(/^[.#][a-zA-Z_-][a-zA-Z0-9_-]*/)) return 'className';
+      if (stream.match(/^[a-zA-Z_-][a-zA-Z0-9_-]*/)) return 'atom';
+      stream.next();
+      return null;
+    }
+
+    // ---------------- SCRIPT MODE ----------------
+    if (state.mode === 'script') {
+      if (state.inBlockComment) {
+        while (!stream.eol()) {
+          if (stream.match('*/')) {
+            state.inBlockComment = false;
+            break;
+          }
+          stream.next();
+        }
+        return 'blockComment';
+      }
+
+      if (state.inString) {
+        if (consumeQuotedString(stream, state.inString)) {
+          state.inString = false;
+        }
+        return 'string';
+      }
+
+      const phpTok = tryEnterPhp(stream, state);
+      if (phpTok) return phpTok;
+
+      if (stream.match(/^<\/script\s*>/i)) {
+        state.mode = 'html';
+        return 'tagName';
+      }
+
+      if (stream.eatSpace()) return null;
+
+      if (stream.match('//')) {
+        while (!stream.eol()) {
+          if (stream.match(/^<\/script\s*>/i, false) || stream.match(/^<\?(?:php(?=\s|$|\(|\/|\*)|=|\s|$)/i, false)) {
+            break;
+          }
+          stream.next();
+        }
+        return 'lineComment';
+      }
+
+      if (stream.match('/*')) {
+        state.inBlockComment = true;
+        while (!stream.eol()) {
+          if (stream.match('*/')) {
+            state.inBlockComment = false;
+            break;
+          }
+          stream.next();
+        }
+        return 'blockComment';
+      }
+
+      const ch = stream.peek();
+      if (ch === '"' || ch === "'" || ch === '`') {
+        stream.next();
+        if (!consumeQuotedString(stream, ch)) {
+          state.inString = ch;
+        }
+        return 'string';
+      }
+
+      if (stream.match(/^0x[0-9a-fA-F]+/i) || stream.match(/^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/)) return 'number';
+      if (stream.match(/^[{}()[\]]/)) return 'bracket';
+      if (stream.match(/^(?:===|!==|==|!=|<=|>=|=>|\?\?|\.\.\.|&&|\|\||\+\+|--|\+=|-=|\*=|\/=|[-+*/%&|^!=<>?~:;.,])/)) {
+        return 'operator';
+      }
+      const idMatch = stream.match(/^[a-zA-Z_$][a-zA-Z0-9_$]*/);
+      if (idMatch) {
+        const word = stream.current();
+        if (JS_EMBEDDED_KEYWORDS.has(word)) return 'keyword';
+        if (word === 'true' || word === 'false' || word === 'null' || word === 'undefined') return 'atom';
+        return 'variableName';
+      }
+      stream.next();
+      return null;
+    }
+
+    // ---------------- HTML TAG MODE ----------------
+    if (state.mode === 'tag') {
+      const phpTok = tryEnterPhp(stream, state);
+      if (phpTok) return phpTok;
+
+      if (stream.eatSpace()) return null;
+
+      if (stream.match('/>')) {
+        state.mode = 'html';
+        state.pendingEmbedded = null;
+        state.expectTagName = false;
+        state.isClosingTag = false;
+        return 'angleBracket';
+      }
+
+      if (stream.eat('>')) {
+        state.mode = !state.isClosingTag && state.pendingEmbedded ? state.pendingEmbedded : 'html';
+        state.pendingEmbedded = null;
+        state.expectTagName = false;
+        state.isClosingTag = false;
+        return 'angleBracket';
+      }
+
+      if (state.expectTagName) {
+        if (stream.match(/^[a-zA-Z][a-zA-Z0-9_:-]*/)) {
+          const tag = stream.current().toLowerCase();
+          state.expectTagName = false;
+          if (!state.isClosingTag && (tag === 'style' || tag === 'script')) {
+            state.pendingEmbedded = tag;
+          }
+          return 'tagName';
+        }
+        state.expectTagName = false;
+      }
+
+      const ch = stream.peek();
+      if (ch === '"' || ch === "'") {
+        stream.next();
+        state.mode = ch === '"' ? 'attr-double' : 'attr-single';
+        return 'string';
+      }
+
+      if (stream.eat('=')) {
+        return 'operator';
+      }
+
+      if (stream.match(/^[a-zA-Z_:@][a-zA-Z0-9_.:@-]*/)) {
+        return 'attributeName';
+      }
+
+      stream.next();
+      return null;
+    }
+
+    // ---------------- HTML TEXT MODE ----------------
+    const phpTok = tryEnterPhp(stream, state);
+    if (phpTok) return phpTok;
+
+    if (stream.match('<!--')) {
+      state.mode = 'html-comment';
+      while (!stream.eol()) {
+        if (stream.match('-->')) {
+          state.mode = 'html';
+          break;
+        }
+        stream.next();
+      }
+      return 'comment';
+    }
+
+    if (stream.match(/^<!DOCTYPE[^>]*>/i) || stream.match(/^<\?xml[^>]*\?>/i)) {
+      return 'meta';
+    }
+
+    if (stream.match('</')) {
+      state.mode = 'tag';
+      state.pendingEmbedded = null;
+      state.expectTagName = true;
+      state.isClosingTag = true;
+      return 'angleBracket';
+    }
+
+    if (stream.peek() === '<' && stream.match(/^<[a-zA-Z]/, false)) {
+      stream.next();
+      state.mode = 'tag';
+      state.pendingEmbedded = null;
+      state.expectTagName = true;
+      state.isClosingTag = false;
+      return 'angleBracket';
+    }
+
+    // Consume plain HTML text in a single native C++ scan up to the next `<`
+    if (!stream.eatWhile(/[^<]/)) {
+      stream.next();
+    }
+    return null;
+  },
+  indent(state: HtmlPhpParserState, textAfter: string, cx): number | null {
+    if (state.mode === 'php') {
+      const depth = state.braceDepth || 0;
+      if (/^\s*\}/.test(textAfter)) {
+        return Math.max(0, depth - 1) * cx.unit;
+      }
+      return depth * cx.unit;
+    }
+    return null;
+  },
+  languageData: {
+    commentTokens: { line: '//', block: { open: '<!--', close: '-->' } },
+    closeBrackets: { brackets: ['(', '[', '{', '"', "'"] },
+  },
+});
 
 export const phpLanguage = StreamLanguage.define<CStyleParserState>({
   name: 'php',
@@ -1041,7 +1542,11 @@ export const batLanguage = StreamLanguage.define<BatParserState>({
 // -------------------------------------------------------------
 // Language Extension Resolver
 // -------------------------------------------------------------
-export function getLanguageExtension(languageOrFilename?: string, fallbackFilename?: string): Extension {
+export function getLanguageExtension(
+  languageOrFilename?: string,
+  fallbackFilename?: string,
+  content?: string
+): Extension {
   const target = (languageOrFilename || fallbackFilename || '').trim().toLowerCase();
   if (!target) return [];
 
@@ -1058,7 +1563,10 @@ export function getLanguageExtension(languageOrFilename?: string, fallbackFilena
   if (target.endsWith('.tsx')) {
     return javascript({ jsx: true, typescript: true });
   }
-  if (target.endsWith('.html') || target.endsWith('.htm') || target.endsWith('.xml') || target.endsWith('.svg')) {
+  if (target.endsWith('.html') || target.endsWith('.htm')) {
+    return containsPhpCode(content) ? phpHtmlLanguage : html();
+  }
+  if (target.endsWith('.xml') || target.endsWith('.svg')) {
     return html();
   }
   if (target.endsWith('.css') || target.endsWith('.scss') || target.endsWith('.less')) {
@@ -1102,7 +1610,7 @@ export function getLanguageExtension(languageOrFilename?: string, fallbackFilena
     ];
   }
   if (target.endsWith('.php') || target.endsWith('.phtml')) {
-    return phpLanguage;
+    return phpHtmlLanguage;
   }
   if (target.endsWith('.sql')) {
     return sqlLanguage;
@@ -1136,6 +1644,7 @@ export function getLanguageExtension(languageOrFilename?: string, fallbackFilena
     case 'tsx':
       return javascript({ jsx: true, typescript: true });
     case 'html':
+      return containsPhpCode(content) ? phpHtmlLanguage : html();
     case 'xml':
     case 'svg':
       return html();
@@ -1177,7 +1686,7 @@ export function getLanguageExtension(languageOrFilename?: string, fallbackFilena
         }),
       ];
     case 'php':
-      return phpLanguage;
+      return phpHtmlLanguage;
     case 'sql':
       return sqlLanguage;
     case 'yaml':
@@ -1200,7 +1709,7 @@ export function getLanguageExtension(languageOrFilename?: string, fallbackFilena
     default:
       // If language identifier didn't match, try checking fallback filename if provided
       if (fallbackFilename && fallbackFilename.toLowerCase() !== target) {
-        return getLanguageExtension(fallbackFilename);
+        return getLanguageExtension(fallbackFilename, undefined, content);
       }
       return [];
   }

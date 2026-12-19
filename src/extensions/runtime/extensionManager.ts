@@ -17,6 +17,7 @@ export class ExtensionManager {
   private listeners = new Set<ChangeListener>();
   private settingsStore = new Map<string, any>();
   private isInitialized = false;
+  private suppressNotify = false;
 
   constructor() {
     this.registerBuiltins();
@@ -59,12 +60,18 @@ export class ExtensionManager {
       }
     }
 
-    // Activate all initially enabled extensions that have onEditorCreated or onStartup
-    for (const id of enabledIds) {
-      const state = this.runtimeStates.get(id);
-      if (state) {
-        await this.activateExtension(id);
+    // Activate all initially enabled extensions with batched listener notification (1 instead of N*2)
+    this.suppressNotify = true;
+    try {
+      for (const id of enabledIds) {
+        const state = this.runtimeStates.get(id);
+        if (state) {
+          await this.activateExtension(id);
+        }
       }
+    } finally {
+      this.suppressNotify = false;
+      this.notifyListeners();
     }
   }
 
@@ -299,6 +306,7 @@ export class ExtensionManager {
   }
 
   private notifyListeners() {
+    if (this.suppressNotify) return;
     for (const listener of this.listeners) {
       try {
         listener();

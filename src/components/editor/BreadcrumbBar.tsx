@@ -27,27 +27,28 @@ export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ pane = 'primary' }
     return parts;
   }, [activeDoc?.path, activeDoc?.name]);
 
+  // Cache extracted symbols separately from cursor line so arrowing up/down never re-parses the file
+  const documentSymbols = useMemo<ExtractedSymbol[]>(() => {
+    if (!activeDoc?.content) return [];
+    try {
+      return extractDocumentSymbols(activeDoc.content, activeDoc.language || 'js');
+    } catch {
+      return [];
+    }
+  }, [activeDoc?.content, activeDoc?.language]);
+
   // Determine active symbol at cursor
   const activeSymbol = useMemo<ExtractedSymbol | null>(() => {
-    if (!activeDoc || !activeDoc.cursor || !activeDoc.content) return null;
+    if (!activeDoc?.cursor || documentSymbols.length === 0) return null;
     const currentLine = activeDoc.cursor.line;
-
-    try {
-      const symbols = extractDocumentSymbols(activeDoc.content, activeDoc.language || 'js');
-      // Find the closest symbol defined at or before the current cursor line
-      let bestMatch: ExtractedSymbol | null = null;
-      for (const sym of symbols) {
-        if (sym.line <= currentLine) {
-          if (!bestMatch || sym.line > bestMatch.line) {
-            bestMatch = sym;
-          }
-        }
+    let bestMatch: ExtractedSymbol | null = null;
+    for (const sym of documentSymbols) {
+      if (sym.line <= currentLine && (!bestMatch || sym.line > bestMatch.line)) {
+        bestMatch = sym;
       }
-      return bestMatch;
-    } catch {
-      return null;
     }
-  }, [activeDoc?.content, activeDoc?.cursor?.line, activeDoc?.language]);
+    return bestMatch;
+  }, [documentSymbols, activeDoc?.cursor?.line]);
 
   if (!activeDoc) return null;
 

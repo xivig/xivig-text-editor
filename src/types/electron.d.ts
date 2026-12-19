@@ -23,6 +23,9 @@ export interface SavedSession {
   isSidebarOpen: boolean;
   activeSidebarView: string;
   documents: SavedDocumentState[];
+  workspaceFolders?: Array<{ path: string; name: string }>;
+  currentWorkspaceFile?: string | null;
+  isWorkspaceUntitled?: boolean;
 }
 
 export interface GitFileChange {
@@ -91,10 +94,10 @@ export interface XivigAPI {
   openDroppedPaths?: (paths: string[]) => Promise<{ success: boolean; items: DroppedPathItem[] }>;
   getPathForFile?: (file: File) => string;
   openWorkspaceFileDialog?: () => Promise<{ canceled: boolean; filePath?: string; content?: string; name?: string; isBinary?: boolean }>;
-  saveFile: (filePath: string, content: string) => Promise<{ success: boolean; error?: string }>;
+  saveFile: (filePath: string, content: string, encoding?: string) => Promise<{ success: boolean; error?: string }>;
   saveFileDialog: (defaultName?: string, content?: string) => Promise<{ canceled: boolean; filePath?: string }>;
   saveWorkspaceFileDialog?: (defaultName?: string, content?: string) => Promise<{ canceled: boolean; filePath?: string; name?: string }>;
-  readFile: (filePath: string) => Promise<{ success: boolean; content?: string; error?: string; isBinary?: boolean; dataUrl?: string }>;
+  readFile: (filePath: string, encoding?: string) => Promise<{ success: boolean; content?: string; error?: string; isBinary?: boolean; dataUrl?: string; encoding?: string }>;
   readDir: (dirPath: string) => Promise<{ success: boolean; items?: Array<{ path: string; name: string; isDirectory: boolean }>; error?: string }>;
   createFileOrFolder: (targetPath: string, isDirectory: boolean) => Promise<{ success: boolean; error?: string }>;
   deleteFileOrFolder: (targetPath: string) => Promise<{ success: boolean; error?: string }>;
@@ -144,6 +147,7 @@ export interface XivigAPI {
   terminalStop?: (terminalId?: string) => Promise<boolean>;
   getAvailableShells?: () => Promise<Array<{ name: string; path: string; executable: string }>>;
   onTerminalData: (callback: (data: string) => void) => () => void;
+  onTerminalDataWithId?: (callback: (payload: { terminalId: string; data: string }) => void) => () => void;
 
   // Git
   getGitStatus: (cwd: string) => Promise<GitStatusResult>;

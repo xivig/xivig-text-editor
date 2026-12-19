@@ -40,7 +40,7 @@ import {
 import { useEditorStore } from '../../stores/editorStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { getEditorTheme } from './editorThemes';
-import { getLanguageExtension } from './languageSupport';
+import { getLanguageExtension, containsPhpCode } from './languageSupport';
 import { setActiveEditorView } from './editorViewRegistry';
 import { sublimeKeybindings } from './sublimeKeymap';
 import { bookmarkField, bookmarkGutter } from './bookmarks';
@@ -175,6 +175,7 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
   );
   const activeDocumentId = activeDoc?.id || null;
   const updateDocumentContent = useEditorStore((state) => state.updateDocumentContent);
+  const markDocumentDirty = useEditorStore((state) => state.markDocumentDirty);
   const updateCursor = useEditorStore((state) => state.updateCursor);
   const setActivePane = useEditorStore((state) => state.setActivePane);
   const conflictDocId = useEditorStore((state) => state.externalConflictDocId);
@@ -188,9 +189,25 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
     : null;
 
   const isConflict = conflictDocId === activeDoc?.id;
-  const isLargeFile = (activeDoc?.content?.length || 0) > 1_500_000;
+  const contentLength = activeDoc?.content?.length || 0;
+  const isLargeFile = contentLength > 1_500_000;
+  const isVeryLargeForWordScan = contentLength > 250_000;
 
   const docLanguage = activeDoc ? normalizeLanguageId(activeDoc.path || activeDoc.name, activeDoc.language) : '';
+  const isHtmlLike = Boolean(
+    activeDoc && (docLanguage === 'html' || /\.(html?|phtml)$/i.test(activeDoc.name || activeDoc.path || ''))
+  );
+  const docHasPhp = React.useMemo(
+    () => (isHtmlLike ? containsPhpCode(activeDoc?.content) : false),
+    [isHtmlLike, activeDoc?.content]
+  );
+
+  const [docVersion, setDocVersion] = useState(0);
+  const lastSyncedContentRef = useRef<string | null>(null);
+  const pendingSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navHistoryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cursorRafRef = useRef<number>(0);
+  const lastCursorRef = useRef<{ docId: string; line: number; col: number }>({ docId: '', line: 0, col: 0 });
 
   useEffect(() => {
     useLspStore.getState().updateActiveServerForDoc(activeDoc?.path || undefined, docLanguage);
@@ -215,24 +232,38 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
       viewRef.current.destroy();
     }
 
-    const langExtension = getLanguageExtension(activeDoc.language, activeDoc.name);
+    const langExtension = getLanguageExtension(activeDoc.language, activeDoc.name, activeDoc.content);
 
     let initialSelection: { anchor: number } | undefined = undefined;
     if (activeDoc.cursor && (activeDoc.cursor.line > 1 || activeDoc.cursor.col > 1)) {
       try {
-        const lines = activeDoc.content.split('\n');
-        const targetLine = Math.min(activeDoc.cursor.line, lines.length);
-        let pos = 0;
-        for (let i = 0; i < targetLine - 1; i++) {
-          pos += lines[i].length + 1;
+        // Zero-allocation line scan instead of splitting the entire document into an array
+        const text = activeDoc.content;
+        const targetLine = activeDoc.cursor.line;
+        let lineStart = 0;
+        let currentLine = 1;
+        while (currentLine < targetLine && lineStart < text.length) {
+          const nextNl = text.indexOf('\n', lineStart);
+          if (nextNl === -1) break;
+          lineStart = nextNl + 1;
+          currentLine++;
         }
-        const colOffset = Math.max(0, Math.min(activeDoc.cursor.col - 1, (lines[targetLine - 1] || '').length));
-        pos += colOffset;
-        if (pos <= activeDoc.content.length) {
+        const lineEnd = text.indexOf('\n', lineStart);
+        const lineLen = (lineEnd === -1 ? text.length : lineEnd) - lineStart;
+        const colOffset = Math.max(0, Math.min(activeDoc.cursor.col - 1, lineLen));
+        const pos = lineStart + colOffset;
+        if (pos <= text.length) {
           initialSelection = { anchor: pos };
         }
       } catch (e) {}
     }
+
+    lastSyncedContentRef.current = activeDoc.content;
+    lastCursorRef.current = {
+      docId: activeDoc.id,
+      line: activeDoc.cursor?.line || 1,
+      col: activeDoc.cursor?.col || 1,
+    };
 
     const whitespaceExt =
       renderWhitespace === 'all' || renderWhitespace === 'boundary'
@@ -319,7 +350,7 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
             createEmmetCompletionSource(() => detectEmmetSyntax(activeDoc.name || activeDoc.language)),
             createLanguageCompletionSource(() => activeDoc.name || activeDoc.language),
             getCustomSnippetSource(activeDoc.language || activeDoc.name),
-            completeAnyWord,
+            ...(isVeryLargeForWordScan ? [] : [completeAnyWord]),
           ],
           defaultKeymap: true,
         }),
@@ -396,27 +427,55 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
           indentWithTab,
         ]),
         EditorView.updateListener.of((update) => {
-          if (!docIdRef.current) return;
+          const currentDocId = docIdRef.current;
+          if (!currentDocId) return;
 
-          // Track cursor position
+          // Throttle cursor updates via rAF and skip identical positions (zero wasted React renders)
           if (update.selectionSet || update.docChanged) {
-            const head = update.state.selection.main.head;
-            const line = update.state.doc.lineAt(head);
-            const lineNum = line.number;
-            const colNum = head - line.from + 1;
-            updateCursor(docIdRef.current, lineNum, colNum);
-            navigationHistory.pushLocation({
-              docId: docIdRef.current,
-              path: activeDoc.path || undefined,
-              line: lineNum,
-              col: colNum,
-            });
+            if (!cursorRafRef.current) {
+              cursorRafRef.current = requestAnimationFrame(() => {
+                cursorRafRef.current = 0;
+                const v = viewRef.current;
+                const id = docIdRef.current;
+                if (!v || !id) return;
+                const head = v.state.selection.main.head;
+                const line = v.state.doc.lineAt(head);
+                const lineNum = line.number;
+                const colNum = head - line.from + 1;
+                const prev = lastCursorRef.current;
+                if (prev.docId !== id || prev.line !== lineNum || prev.col !== colNum) {
+                  lastCursorRef.current = { docId: id, line: lineNum, col: colNum };
+                  updateCursor(id, lineNum, colNum);
+                  if (navHistoryTimerRef.current) clearTimeout(navHistoryTimerRef.current);
+                  navHistoryTimerRef.current = setTimeout(() => {
+                    navigationHistory.pushLocation({
+                      docId: id,
+                      path: activeDoc.path || undefined,
+                      line: lineNum,
+                      col: colNum,
+                    });
+                  }, 150);
+                }
+              });
+            }
           }
 
-          // Track content changes
+          // Mark dirty immediately (O(1), no-op after first edit), debounce full doc.toString() + store sync
           if (update.docChanged) {
-            const newContent = update.state.doc.toString();
-            updateDocumentContent(docIdRef.current, newContent);
+            markDocumentDirty(currentDocId);
+            if (pendingSyncTimerRef.current) {
+              clearTimeout(pendingSyncTimerRef.current);
+            }
+            pendingSyncTimerRef.current = setTimeout(() => {
+              pendingSyncTimerRef.current = null;
+              const v = viewRef.current;
+              const id = docIdRef.current;
+              if (!v || !id) return;
+              const newContent = v.state.doc.toString();
+              lastSyncedContentRef.current = newContent;
+              updateDocumentContent(id, newContent);
+              setDocVersion((n) => n + 1);
+            }, 120);
           }
         }),
       ],
@@ -434,24 +493,59 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
       } catch (e) {}
     }
     setActiveEditorView(view, pane);
-    extensionManager.triggerActivationEvent('onEditorCreated');
+    setDocVersion((n) => n + 1);
+
+    const flushPendingContent = () => {
+      if (pendingSyncTimerRef.current) {
+        clearTimeout(pendingSyncTimerRef.current);
+        pendingSyncTimerRef.current = null;
+        if (viewRef.current && docIdRef.current) {
+          const text = viewRef.current.state.doc.toString();
+          lastSyncedContentRef.current = text;
+          updateDocumentContent(docIdRef.current, text);
+        }
+      }
+    };
+
+    window.addEventListener('blur', flushPendingContent);
+    window.addEventListener('beforeunload', flushPendingContent);
+
+    // Defer extension activation so initial file render paints immediately
+    const activateTimer = setTimeout(() => {
+      extensionManager.triggerActivationEvent('onEditorCreated');
+    }, 0);
 
     return () => {
+      clearTimeout(activateTimer);
+      window.removeEventListener('blur', flushPendingContent);
+      window.removeEventListener('beforeunload', flushPendingContent);
+      if (cursorRafRef.current) {
+        cancelAnimationFrame(cursorRafRef.current);
+        cursorRafRef.current = 0;
+      }
+      if (navHistoryTimerRef.current) {
+        clearTimeout(navHistoryTimerRef.current);
+        navHistoryTimerRef.current = null;
+      }
+      flushPendingContent();
       view.destroy();
       viewRef.current = null;
       setActiveEditorView(null, pane);
     };
   }, [activeDocumentId]);
 
-  // Keep editor view in sync if document content is updated externally (e.g. disk reload, line endings)
+  // Keep editor view in sync if document content is updated externally (skip local typing echoes!)
   useEffect(() => {
-    if (viewRef.current && activeDoc) {
-      const currentText = viewRef.current.state.doc.toString();
-      if (currentText !== activeDoc.content) {
-        viewRef.current.dispatch({
-          changes: { from: 0, to: currentText.length, insert: activeDoc.content },
-        });
-      }
+    if (!viewRef.current || !activeDoc) return;
+    if (pendingSyncTimerRef.current) return;
+    if (lastSyncedContentRef.current === activeDoc.content) return;
+    const currentText = viewRef.current.state.doc.toString();
+    if (currentText !== activeDoc.content) {
+      lastSyncedContentRef.current = activeDoc.content;
+      viewRef.current.dispatch({
+        changes: { from: 0, to: currentText.length, insert: activeDoc.content },
+      });
+      setDocVersion((n) => n + 1);
     }
   }, [activeDoc?.content]);
 
@@ -523,16 +617,16 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
     }
   }, [tabSize]);
 
-  // Dynamically reconfigure language parser and syntax highlighting when document language or file name changes
+  // Dynamically reconfigure language parser and syntax highlighting when document language, file name, or embedded PHP presence changes
   useEffect(() => {
     if (viewRef.current && activeDoc) {
       viewRef.current.dispatch({
         effects: languageCompartmentRef.current.reconfigure(
-          getLanguageExtension(activeDoc.language, activeDoc.name)
+          getLanguageExtension(activeDoc.language, activeDoc.name, activeDoc.content)
         ),
       });
     }
-  }, [activeDoc?.language, activeDoc?.name]);
+  }, [activeDoc?.language, activeDoc?.name, docHasPhp]);
 
   // Dynamically reconfigure runtime extensions (e.g. rainbow brackets toggled)
   useEffect(() => {
@@ -863,7 +957,7 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
       )}
 
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden', position: 'relative' }}>
-        <StickyScroll view={viewRef.current} content={activeDoc.content} />
+        <StickyScroll view={viewRef.current} docVersion={docVersion} />
         <div
           ref={containerRef}
           style={{
@@ -873,7 +967,7 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
             position: 'relative',
           }}
         />
-        <Minimap view={viewRef.current} content={activeDoc.content} />
+        <Minimap view={viewRef.current} docVersion={docVersion} />
       </div>
 
       {contextMenu && activeDoc && (

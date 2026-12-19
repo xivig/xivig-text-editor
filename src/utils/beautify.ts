@@ -83,13 +83,8 @@ export function repairCss(css: string): string {
     .replace(/!\s+important\b/gi, '!important');
 }
 
-/**
- * Normalizes and repairs HTML and Blade markup corrupted by JS formatters,
- * such as "<\n div class = ...", "} <\n/style>", "< /p>", and "border - color".
- */
-export function repairBrokenMarkup(code: string): string {
-  if (!code) return '';
-  let repaired = code
+function repairTagMarkupOutsideScripts(segment: string): string {
+  return segment
     // Fix broken opening tags across newlines or with excessive spaces: "<\ndiv class = "..." >" -> "<div class = "..." >"
     .replace(/<\s*[\r\n]+\s*([a-zA-Z0-9_\-]+)/g, '<$1')
     .replace(/<\s+([a-zA-Z0-9_\-]+)(\s|>)/g, '<$1$2')
@@ -103,8 +98,28 @@ export function repairBrokenMarkup(code: string): string {
     .replace(/([a-zA-Z0-9_\-]+)\s*=\s*(".*?"|'.*?'|`.*?`)/g, '$1=$2')
     // Fix spaces before > in tags: <div ... > -> <div ...>
     .replace(/(<[a-zA-Z0-9_\-]+[^>]*?)\s+>/g, '$1>');
+}
 
-  // Also apply CSS repair inside <style> blocks
+/**
+ * Normalizes and repairs HTML and Blade markup corrupted by JS formatters,
+ * such as "<\n div class = ...", "} <\n/style>", "< /p>", and "border - color".
+ * Scopes CSS repair to style blocks (or orphan pre-</style> fragments) and skips <script> bodies
+ * so long prose text and JavaScript are never corrupted.
+ */
+export function repairBrokenMarkup(code: string): string {
+  if (!code) return '';
+
+  // Mask <script>...</script> bodies so JS operators like `a < b` or `x = "y"` are untouched
+  const scriptBlocks: string[] = [];
+  let repaired = code.replace(/(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi, (_m, open, body, close) => {
+    const idx = scriptBlocks.length;
+    scriptBlocks.push(body);
+    return `${open}__XIVIG_SCRIPT_BLOCK_${idx}__${close}`;
+  });
+
+  repaired = repairTagMarkupOutsideScripts(repaired);
+
+  // Repair CSS strictly inside <style>...</style> blocks
   repaired = repaired.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi, (_match, openTag, styleContent, closeTag) => {
     return openTag + repairCss(styleContent) + closeTag;
   });
@@ -114,8 +129,253 @@ export function repairBrokenMarkup(code: string): string {
     return openTag + repairCss(styleContent) + closeTag;
   });
 
-  // And apply general CSS repairs in case styles are inline or in partials
-  return repairCss(repaired);
+  // Handle orphan CSS fragment preceding a closing </style> tag with no matching opening <style>
+  const firstCloseStyle = repaired.search(/<\/style>/i);
+  if (firstCloseStyle !== -1) {
+    const beforeClose = repaired.slice(0, firstCloseStyle);
+    if (!/<style\b/i.test(beforeClose)) {
+      repaired = repairCss(beforeClose) + repaired.slice(firstCloseStyle);
+    }
+  }
+
+  // Restore <script> bodies verbatim
+  repaired = repaired.replace(/__XIVIG_SCRIPT_BLOCK_(\d+)__/g, (_m, idx) => scriptBlocks[Number(idx)] ?? '');
+
+  return repaired;
+}
+
+/**
+ * Counts net `{` and `}` on a single PHP line while ignoring braces inside string literals and comments.
+ */
+function countPhpBracesOutsideStrings(line: string, state: { inBlockComment: boolean; inString: '"' | "'" | false }): {
+  openBraces: number;
+  closeBraces: number;
+} {
+  let openBraces = 0;
+  let closeBraces = 0;
+  let i = 0;
+
+  while (i < line.length) {
+    const ch = line[i];
+    const next = line[i + 1];
+
+    if (state.inBlockComment) {
+      if (ch === '*' && next === '/') {
+        state.inBlockComment = false;
+        i += 2;
+      } else {
+        i++;
+      }
+      continue;
+    }
+
+    if (state.inString) {
+      if (ch === '\\') {
+        i += 2;
+      } else if (ch === state.inString) {
+        state.inString = false;
+        i++;
+      } else {
+        i++;
+      }
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      state.inBlockComment = true;
+      i += 2;
+      continue;
+    }
+    if ((ch === '/' && next === '/') || (ch === '#' && next !== '[')) {
+      break;
+    }
+    if (ch === '"' || ch === "'") {
+      state.inString = ch;
+      i++;
+      continue;
+    }
+    if (ch === '{') {
+      openBraces++;
+    } else if (ch === '}') {
+      closeBraces++;
+    }
+    i++;
+  }
+
+  return { openBraces, closeBraces };
+}
+
+/**
+ * Extracts PHP blocks (`<?php ... ?>`, `<?= ... ?>`, `<? ... ?>`) using a linear scanner that
+ * respects strings, heredocs/nowdocs, and comments so `?>` inside PHP strings never ends a block early.
+ */
+function extractPhpBlocks(
+  code: string,
+  replacer: (block: string, isMultiline: boolean) => string
+): string {
+  const parts: string[] = [];
+  let cursor = 0;
+  const openTagRe = /<\?(?:php(?=\s|$|\(|\/|\*)|=|\s)/gi;
+
+  while (cursor < code.length) {
+    openTagRe.lastIndex = cursor;
+    const match = openTagRe.exec(code);
+    if (!match) {
+      parts.push(code.slice(cursor));
+      break;
+    }
+
+    const start = match.index;
+    parts.push(code.slice(cursor, start));
+
+    // Scan forward until matching `?>` outside strings/comments/heredocs (or EOF)
+    let i = start + match[0].length;
+    let inString: '"' | "'" | false = false;
+    let inBlockComment = false;
+    let inLineComment = false;
+    let heredocTag: string | null = null;
+    let end = code.length;
+
+    while (i < code.length) {
+      const ch = code[i];
+      const next = code[i + 1];
+
+      if (heredocTag) {
+        if (ch === '\n') {
+          const lineStart = i + 1;
+          let lineEnd = code.indexOf('\n', lineStart);
+          if (lineEnd === -1) lineEnd = code.length;
+          const lineText = code.slice(lineStart, lineEnd);
+          const hdClose = lineText.match(/^[ \t]*([a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*)\b/);
+          if (hdClose && hdClose[1] === heredocTag) {
+            heredocTag = null;
+          }
+          i = lineEnd;
+          continue;
+        }
+        i++;
+        continue;
+      }
+
+      if (inLineComment) {
+        if (ch === '\n') {
+          inLineComment = false;
+          i++;
+          continue;
+        }
+        if (ch === '?' && next === '>') {
+          inLineComment = false;
+          end = i + 2;
+          break;
+        }
+        i++;
+        continue;
+      }
+
+      if (inBlockComment) {
+        if (ch === '*' && next === '/') {
+          inBlockComment = false;
+          i += 2;
+        } else {
+          i++;
+        }
+        continue;
+      }
+
+      if (inString) {
+        if (ch === '\\') {
+          i += 2;
+        } else if (ch === inString) {
+          inString = false;
+          i++;
+        } else {
+          i++;
+        }
+        continue;
+      }
+
+      if (ch === '?' && next === '>') {
+        end = i + 2;
+        break;
+      }
+      if (ch === '/' && next === '*') {
+        inBlockComment = true;
+        i += 2;
+        continue;
+      }
+      if ((ch === '/' && next === '/') || (ch === '#' && next !== '[')) {
+        inLineComment = true;
+        i += ch === '/' ? 2 : 1;
+        continue;
+      }
+      if (ch === '<' && next === '<' && code[i + 2] === '<') {
+        const hdMatch = code.slice(i, i + 128).match(/^<<<[ \t]*(?:'([a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*)'|"([a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*)"|([a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*))/);
+        if (hdMatch) {
+          heredocTag = hdMatch[1] || hdMatch[2] || hdMatch[3] || null;
+          i += hdMatch[0].length;
+          continue;
+        }
+      }
+      if (ch === '"' || ch === "'") {
+        inString = ch;
+        i++;
+        continue;
+      }
+      i++;
+    }
+
+    const block = code.slice(start, end);
+    parts.push(replacer(block, block.includes('\n')));
+    cursor = end;
+  }
+
+  return parts.join('');
+}
+
+/**
+ * Safely formats mixed HTML + PHP files by shielding PHP blocks before running HTML markup
+ * repair and js-beautify, then restoring each PHP block cleanly indented.
+ */
+function formatMixedHtmlPhp(code: string, options: BeautifyOptions): string {
+  const normalized = code
+    .replace(/<\s*\?\s*php\b/gi, '<?php')
+    .replace(/\?\s*>/g, '?>');
+
+  const blocks: string[] = [];
+  const masked = extractPhpBlocks(normalized, (block, isMultiline) => {
+    const idx = blocks.length;
+    blocks.push(repairPhpCode(block));
+    return isMultiline
+      ? `<!--__XIVIG_PHP_BLOCK_${idx}__-->`
+      : `__XIVIG_PHP_INLINE_${idx}__`;
+  });
+
+  const repairedMarkup = repairBrokenMarkup(masked);
+  const formattedHtml = beautify.html(repairedMarkup, {
+    ...options,
+    wrap_line_length: 0,
+    unformatted: ['code', 'pre', 'textarea'],
+  } as any);
+
+  const tabSize = options.indent_size || 2;
+  // Restore multi-line PHP blocks preserving the surrounding HTML indentation
+  const withBlocks = formattedHtml.replace(
+    /([ \t]*)<!--__XIVIG_PHP_BLOCK_(\d+)__-->/g,
+    (_m, leadingIndent: string, rawIdx: string) => {
+      const phpBlock = blocks[Number(rawIdx)] || '';
+      const indented = indentPhpCode(phpBlock, tabSize);
+      return indented
+        .split('\n')
+        .map((line) => (line.length > 0 ? leadingIndent + line : ''))
+        .join('\n');
+    }
+  );
+
+  // Restore inline/single-line PHP tags verbatim
+  return withBlocks.replace(
+    /__XIVIG_PHP_INLINE_(\d+)__/g,
+    (_m, rawIdx: string) => blocks[Number(rawIdx)] || ''
+  );
 }
 
 /**
@@ -127,6 +387,7 @@ export function indentPhpCode(code: string, tabSize = 2): string {
   let depth = 0;
   const unit = ' '.repeat(tabSize);
   const result: string[] = [];
+  const scanState = { inBlockComment: false, inString: false as '"' | "'" | false };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -137,25 +398,31 @@ export function indentPhpCode(code: string, tabSize = 2): string {
       continue;
     }
 
+    // Preserve continuation lines inside multiline strings verbatim
+    if (scanState.inString) {
+      result.push(line);
+      countPhpBracesOutsideStrings(trimmed, scanState);
+      continue;
+    }
+
     // Preserve comment lines starting with * inside docblocks
     if (trimmed.startsWith('*')) {
       result.push(unit.repeat(depth) + ' ' + trimmed);
+      countPhpBracesOutsideStrings(trimmed, scanState);
       continue;
     }
 
     // Dedent if line starts with closing brace/bracket/paren
-    if (/^[}\])]/.test(trimmed)) {
+    const startsWithCloser = /^[}\])]/.test(trimmed);
+    if (startsWithCloser) {
       depth = Math.max(0, depth - 1);
     }
 
     result.push(unit.repeat(depth) + trimmed);
 
-    // Count open/close braces
-    const openBraces = (trimmed.match(/[{]/g) || []).length;
-    const closeBraces = (trimmed.match(/[}]/g) || []).length;
-
-    const net = /^[}\])]/.test(trimmed)
-      ? openBraces - (closeBraces - 1)
+    const { openBraces, closeBraces } = countPhpBracesOutsideStrings(trimmed, scanState);
+    const net = startsWithCloser
+      ? openBraces - Math.max(0, closeBraces - 1)
       : openBraces - closeBraces;
 
     depth = Math.max(0, depth + net);
@@ -244,6 +511,9 @@ export function beautifyCode(
   try {
     switch (lang) {
       case 'html': {
+        if (/<\s*\?\s*(?:php\b|=|\s)/i.test(code)) {
+          return formatMixedHtmlPhp(code, options);
+        }
         const repaired = repairBrokenMarkup(code);
         return beautify.html(repaired, options as any);
       }
@@ -253,9 +523,9 @@ export function beautifyCode(
       }
       case 'php': {
         const repaired = repairPhpCode(code);
-        const hasHtmlTags = /<\s*(?:!DOCTYPE|html|body|div|p|span|header|footer|table|section|article|aside|nav|main|h[1-6]|ul|ol|li)\b/i.test(repaired);
+        const hasHtmlTags = /<\s*(?:!DOCTYPE|html|body|div|p|span|header|footer|table|section|article|aside|nav|main|h[1-6]|ul|ol|li|script|style|form|input|button|a)\b/i.test(repaired);
         if (hasHtmlTags) {
-          return beautify.html(repairBrokenMarkup(repaired), options as any);
+          return formatMixedHtmlPhp(code, options);
         }
         return indentPhpCode(repaired, options.indent_size || 2);
       }
@@ -308,13 +578,17 @@ export function beautifyActiveEditor(view: EditorView): boolean {
     }
 
     // Apply CodeMirror's indentRange for precise language-aware block alignment
-    try {
-      const indentChanges = indentRange(view.state, 0, view.state.doc.length);
-      if (indentChanges && indentChanges.length > 0) {
-        view.dispatch({ changes: indentChanges });
+    // Skip for mixed HTML+PHP documents so structured PHP block indentation is preserved
+    const hasEmbeddedPhp = /<\s*\?\s*(?:php\b|=|\s)/i.test(view.state.doc.toString());
+    if (!hasEmbeddedPhp) {
+      try {
+        const indentChanges = indentRange(view.state, 0, view.state.doc.length);
+        if (indentChanges && indentChanges.length > 0) {
+          view.dispatch({ changes: indentChanges });
+        }
+      } catch {
+        // Language may not have registered an indent context; ignore safely
       }
-    } catch {
-      // Language may not have registered an indent context; ignore safely
     }
 
     const finalContent = view.state.doc.toString();
@@ -371,13 +645,16 @@ export function autoIndentAndFormatEditor(
     }
 
     // 2. Apply CodeMirror's indentRange for precise language-aware block alignment
-    try {
-      const indentChanges = indentRange(view.state, 0, view.state.doc.length);
-      if (indentChanges && indentChanges.length > 0) {
-        view.dispatch({ changes: indentChanges });
+    // Skip for mixed HTML+PHP documents so structured PHP block indentation is preserved
+    if (!/<\s*\?\s*(?:php\b|=|\s)/i.test(view.state.doc.toString())) {
+      try {
+        const indentChanges = indentRange(view.state, 0, view.state.doc.length);
+        if (indentChanges && indentChanges.length > 0) {
+          view.dispatch({ changes: indentChanges });
+        }
+      } catch {
+        // Language may not have registered an indent context; ignore safely
       }
-    } catch {
-      // Language may not have registered an indent context; ignore safely
     }
 
     const finalContent = view.state.doc.toString();

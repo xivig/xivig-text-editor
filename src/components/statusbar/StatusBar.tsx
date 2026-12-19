@@ -31,8 +31,10 @@ export const StatusBar: React.FC = () => {
   const col = activeDoc?.cursor.col || 1;
   const fontSize = useSettingsStore((state) => state.settings.fontSize);
   const tabSize = useSettingsStore((state) => state.settings.tabSize);
+  const insertSpaces = useSettingsStore((state) => state.settings.insertSpaces !== false);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
   const resetZoom = useSettingsStore((state) => state.resetZoom);
+  const openQuickOpenWithMode = useUIStore((state) => state.openQuickOpenWithMode);
 
   const { isRunning: isLiveRunning, port: livePort, toggleServer: toggleLiveServer, openInBrowser: openLiveBrowser } = useLiveServerStore();
 
@@ -44,7 +46,51 @@ export const StatusBar: React.FC = () => {
 
   const [indentMenuOpen, setIndentMenuOpen] = useState(false);
   const [encodingMenuOpen, setEncodingMenuOpen] = useState(false);
-  const [selectedEncoding, setSelectedEncoding] = useState('UTF-8');
+  const setDocumentEncoding = useEditorStore((state) => state.setDocumentEncoding);
+  const markDocumentSaved = useEditorStore((state) => state.markDocumentSaved);
+  const selectedEncoding = activeDoc?.encoding || 'UTF-8';
+
+  const handleReopenWithEncoding = async (enc: string) => {
+    setEncodingMenuOpen(false);
+    if (!activeDoc) return;
+    if (!activeDoc.path || !window.xivig?.readFile) {
+      setDocumentEncoding(activeDoc.id, enc, false);
+      return;
+    }
+    if (activeDoc.isDirty && !confirm('Reopen with a different encoding and discard unsaved changes?')) {
+      return;
+    }
+    const res = await window.xivig.readFile(activeDoc.path, enc);
+    if (res.success && res.content !== undefined) {
+      const view = getActiveEditorView();
+      if (view) {
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: res.content },
+        });
+      }
+      useEditorStore.setState((state) => ({
+        documents: state.documents.map((d) =>
+          d.id === activeDoc.id
+            ? { ...d, content: res.content!, encoding: res.encoding || enc, isDirty: false }
+            : d
+        ),
+      }));
+    }
+  };
+
+  const handleSaveWithEncoding = async (enc: string) => {
+    setEncodingMenuOpen(false);
+    if (!activeDoc) return;
+    setDocumentEncoding(activeDoc.id, enc, true);
+    if (activeDoc.path && window.xivig?.saveFile) {
+      const view = getActiveEditorView();
+      const content = view ? view.state.doc.toString() : activeDoc.content;
+      const res = await window.xivig.saveFile(activeDoc.path, content, enc);
+      if (res.success) {
+        markDocumentSaved(activeDoc.id, activeDoc.path);
+      }
+    }
+  };
 
   const indentContainerRef = useRef<HTMLDivElement>(null);
   const encodingContainerRef = useRef<HTMLDivElement>(null);
@@ -63,8 +109,12 @@ export const StatusBar: React.FC = () => {
     return () => window.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Line ending detection & conversion
-  const isCRLF = activeDoc?.content?.includes('\r\n') ?? false;
+  // Fast line ending detection: only check the first 8KB when the active document changes
+  const isCRLF = React.useMemo(() => {
+    const sample = activeDoc?.content;
+    if (!sample) return false;
+    return sample.slice(0, 8192).includes('\r\n');
+  }, [activeDoc?.id, activeDoc?.content]);
   const lineEnding = isCRLF ? 'CRLF' : 'LF';
 
   const toggleLineEnding = () => {
@@ -170,7 +220,11 @@ export const StatusBar: React.FC = () => {
           <span>{isLiveRunning ? `Port: ${livePort}` : 'Go Live'}</span>
         </div>
 
-        <div style={itemStyle} title="Current line and column">
+        <div
+          onClick={() => openQuickOpenWithMode(':')}
+          style={interactiveItemStyle}
+          title="Current line and column. Click to Go to Line/Column (Ctrl+G)"
+        >
           <span>Ln {line}, Col {col}</span>
         </div>
 
@@ -195,13 +249,34 @@ export const StatusBar: React.FC = () => {
           <div
             onClick={() => setIndentMenuOpen((prev) => !prev)}
             style={interactiveItemStyle}
-            title={`Indentation: Spaces: ${tabSize}. Click to configure indentation.`}
+            title={`Indentation: ${insertSpaces ? 'Spaces' : 'Tabs'}: ${tabSize}. Click to configure indentation.`}
           >
-            <span>Spaces: {tabSize}</span>
+            <span>{insertSpaces ? `Spaces: ${tabSize}` : `Tabs: ${tabSize}`}</span>
           </div>
           {indentMenuOpen && (
             <div style={popoverStyle}>
-              <div style={popoverHeaderStyle}>Indentation Size</div>
+              <div style={popoverHeaderStyle}>Indentation Mode</div>
+              <div
+                onClick={() => {
+                  updateSettings({ insertSpaces: true });
+                  setIndentMenuOpen(false);
+                }}
+                style={popoverItemStyle(insertSpaces)}
+              >
+                <span>Indent Using Spaces</span>
+                {insertSpaces && <Check size={12} />}
+              </div>
+              <div
+                onClick={() => {
+                  updateSettings({ insertSpaces: false });
+                  setIndentMenuOpen(false);
+                }}
+                style={popoverItemStyle(!insertSpaces)}
+              >
+                <span>Indent Using Tabs</span>
+                {!insertSpaces && <Check size={12} />}
+              </div>
+              <div style={{ ...popoverHeaderStyle, marginTop: '4px', borderTop: '1px solid var(--xivig-border-subtle)' }}>Tab Width</div>
               {[2, 4, 8].map((size) => (
                 <div
                   key={size}
@@ -211,7 +286,7 @@ export const StatusBar: React.FC = () => {
                   }}
                   style={popoverItemStyle(tabSize === size)}
                 >
-                  <span>Spaces: {size}</span>
+                  <span>{size} spaces</span>
                   {tabSize === size && <Check size={12} />}
                 </div>
               ))}
@@ -237,21 +312,34 @@ export const StatusBar: React.FC = () => {
             <span>{selectedEncoding}</span>
           </div>
           {encodingMenuOpen && (
-            <div style={{ ...popoverStyle, right: 0 }}>
-              <div style={popoverHeaderStyle}>File Encoding</div>
+            <div style={{ ...popoverStyle, right: 0, minWidth: '175px' }}>
+              <div style={popoverHeaderStyle}>Save with Encoding</div>
               {['UTF-8', 'UTF-8 with BOM', 'UTF-16 LE', 'Windows 1252'].map((enc) => (
                 <div
-                  key={enc}
-                  onClick={() => {
-                    setSelectedEncoding(enc);
-                    setEncodingMenuOpen(false);
-                  }}
+                  key={`save-${enc}`}
+                  onClick={() => handleSaveWithEncoding(enc)}
                   style={popoverItemStyle(selectedEncoding === enc)}
                 >
                   <span>{enc}</span>
                   {selectedEncoding === enc && <Check size={12} />}
                 </div>
               ))}
+              {activeDoc?.path && (
+                <>
+                  <div style={{ ...popoverHeaderStyle, marginTop: '4px', borderTop: '1px solid var(--xivig-border-subtle)' }}>
+                    Reopen with Encoding
+                  </div>
+                  {['UTF-8', 'UTF-8 with BOM', 'UTF-16 LE', 'Windows 1252'].map((enc) => (
+                    <div
+                      key={`reopen-${enc}`}
+                      onClick={() => handleReopenWithEncoding(enc)}
+                      style={popoverItemStyle(false)}
+                    >
+                      <span>{enc}</span>
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
           )}
         </div>

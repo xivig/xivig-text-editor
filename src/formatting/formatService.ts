@@ -19,11 +19,13 @@ export async function formatDocument(
   if (!currentText.trim()) return false;
 
   const targetLang = (language || 'javascript').toLowerCase();
+  const isHtmlDoc = /\.(?:html?|phtml)$/i.test(filePath || '') || /^(?:html|htm|xhtml|blade)$/i.test(targetLang);
+  const isHtmlWithPhp = isHtmlDoc && /<\s*\?\s*(?:php\b|=|\s)/i.test(currentText);
   const store = useFormatStore.getState();
   const preferredFormatter = store.defaultFormatterByLanguage[targetLang];
 
-  // 1. Try external formatter via IPC
-  if (window.xivig?.formatter?.formatSourceCode) {
+  // 1. Try external formatter via IPC (skip for mixed HTML+PHP where Prettier fails on PHP syntax)
+  if (window.xivig?.formatter?.formatSourceCode && !isHtmlWithPhp) {
     try {
       const res = await window.xivig.formatter.formatSourceCode(currentText, {
         filePath,
@@ -52,9 +54,9 @@ export async function formatDocument(
     }
   }
 
-  // 3. Fallback to js-beautify
+  // 3. Fallback to js-beautify (prefer filePath for accurate extension detection)
   try {
-    const beautified = beautifyCode(currentText, targetLang);
+    const beautified = beautifyCode(currentText, filePath || targetLang, undefined, targetLang);
     if (beautified && beautified !== currentText) {
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: beautified },
@@ -88,7 +90,7 @@ export async function formatSelection(
 
   // Try formatting the selected snippet with beautifier
   try {
-    const formatted = beautifyCode(selectedText, targetLang);
+    const formatted = beautifyCode(selectedText, filePath || targetLang, undefined, targetLang);
     if (formatted && formatted !== selectedText) {
       view.dispatch({
         changes: { from: selection.from, to: selection.to, insert: formatted },

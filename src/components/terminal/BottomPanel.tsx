@@ -54,13 +54,30 @@ export const BottomPanel: React.FC = () => {
   const clearOutput = useBuildStore((state) => state.clearOutput);
   const detectDefaultTarget = useBuildStore((state) => state.detectDefaultTarget);
 
-  const terminalContainerRef = useRef<HTMLDivElement>(null);
-  const xtermRef = useRef<XTerm | null>(null);
-  const fitAddonRef = useRef<FitAddon | null>(null);
+  // Terminal store (multi-tab + shell profiles)
+  const termTabs = useTerminalStore((state) => state.tabs);
+  const activeTermTabId = useTerminalStore((state) => state.activeTabId);
+  const availableShells = useTerminalStore((state) => state.availableShells);
+  const addTermTab = useTerminalStore((state) => state.addTab);
+  const closeTermTab = useTerminalStore((state) => state.closeTab);
+  const setActiveTermTabId = useTerminalStore((state) => state.setActiveTabId);
+  const loadAvailableShells = useTerminalStore((state) => state.loadAvailableShells);
+  const terminalFontFamily = useTerminalStore((state) => state.fontFamily);
+  const terminalFontSize = useTerminalStore((state) => state.fontSize);
+
+  const termContainersRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const xtermInstancesRef = useRef<Map<string, { term: XTerm; fitAddon: FitAddon; shell?: string }>>(new Map());
   const outputTerminalRef = useRef<HTMLDivElement>(null);
+  const shellMenuRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [terminalMounted, setTerminalMounted] = useState(false);
+  const [shellMenuOpen, setShellMenuOpen] = useState(false);
   const [collapsedFiles, setCollapsedFiles] = useState<Record<string, boolean>>({});
   const [problemFilter, setProblemFilter] = useState<'all' | 'errors' | 'warnings'>('all');
+  const currentFolderPathRef = useRef(currentFolderPath);
+  currentFolderPathRef.current = currentFolderPath;
+  const activeTermTabIdRef = useRef(activeTermTabId);
+  activeTermTabIdRef.current = activeTermTabId;
 
   // Group diagnostics by file (Keep hooks at the very top of component)
   const filteredDiagnostics = React.useMemo(() => {
@@ -95,116 +112,216 @@ export const BottomPanel: React.FC = () => {
     }
   }, [outputLines, activeTab]);
 
-  // Initialize xterm.js instance
+  // Close shell profile dropdown on outside click
   useEffect(() => {
-    if (!isOpen || activeTab !== 'terminal' || !terminalContainerRef.current) return;
-
-    if (!xtermRef.current) {
-      const term = new XTerm({
-        cursorBlink: true,
-        cursorStyle: 'bar',
-        fontSize: 13,
-        fontFamily: '"Cascadia Code", "Fira Code", "JetBrains Mono", Consolas, "Courier New", monospace',
-        lineHeight: 1.3,
-        theme: {
-          background: '#13151a',
-          foreground: '#e5e7eb',
-          cursor: '#6c8cff',
-          selectionBackground: 'rgba(108, 140, 255, 0.3)',
-          black: '#191b22',
-          red: '#ef6464',
-          green: '#35b779',
-          yellow: '#e6ad45',
-          blue: '#61afef',
-          magenta: '#c678dd',
-          cyan: '#56b6c2',
-          white: '#e5e7eb',
-        },
-      });
-
-      const fitAddon = new FitAddon();
-      term.loadAddon(fitAddon);
-
-      term.open(terminalContainerRef.current);
-      fitAddon.fit();
-
-      xtermRef.current = term;
-      fitAddonRef.current = fitAddon;
-
-      // Handle user keystrokes -> write to shell
-      term.onData((data) => {
-        window.xivig?.terminalWrite?.(data);
-      });
-
-      // Initialize shell backend with PTY dimensions
-      const initialCols = term.cols || 80;
-      const initialRows = term.rows || 24;
-      window.xivig?.terminalInit?.({
-        cwd: currentFolderPath || undefined,
-        cols: initialCols,
-        rows: initialRows,
-      });
-    }
-
-    // Subscribe to shell stdout/stderr
-    const unsubscribe = window.xivig?.onTerminalData?.((data) => {
-      xtermRef.current?.write(data);
-    });
-
-    const handleResize = () => {
-      if (fitAddonRef.current && xtermRef.current) {
-        try {
-          fitAddonRef.current.fit();
-          const { cols, rows } = xtermRef.current;
-          if (cols && rows) {
-            window.xivig?.terminalResize?.({ cols, rows });
-          }
-        } catch {}
+    if (!shellMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (shellMenuRef.current && !shellMenuRef.current.contains(e.target as Node)) {
+        setShellMenuOpen(false);
       }
     };
+    window.addEventListener('mousedown', handleOutside);
+    return () => window.removeEventListener('mousedown', handleOutside);
+  }, [shellMenuOpen]);
 
-    // Use ResizeObserver on container to handle panel toggle, expansion, and window resizes
-    let resizeObserver: ResizeObserver | null = null;
-    if (terminalContainerRef.current) {
-      resizeObserver = new ResizeObserver(() => {
-        requestAnimationFrame(handleResize);
-      });
-      resizeObserver.observe(terminalContainerRef.current);
+  // Track when the terminal tab has been opened at least once so we can keep all sessions alive when closed
+  useEffect(() => {
+    if (isOpen && activeTab === 'terminal' && !terminalMounted) {
+      setTerminalMounted(true);
+      loadAvailableShells();
     }
+  }, [isOpen, activeTab, terminalMounted, loadAvailableShells]);
 
-    window.addEventListener('resize', handleResize);
-    setTimeout(handleResize, 50);
-    setTimeout(handleResize, 200);
-
+  // Subscribe to per-terminal stdout/stderr for the lifetime of the mounted terminal panel
+  useEffect(() => {
+    if (!terminalMounted) return;
+    if (window.xivig?.onTerminalDataWithId) {
+      const unsubscribe = window.xivig.onTerminalDataWithId(({ terminalId, data }) => {
+        const entry = xtermInstancesRef.current.get(terminalId);
+        if (entry) {
+          entry.term.write(data);
+        } else {
+          // Fallback to active tab if id isn't mapped yet
+          xtermInstancesRef.current.get(activeTermTabIdRef.current)?.term.write(data);
+        }
+      });
+      return () => {
+        unsubscribe?.();
+      };
+    }
+    const unsubscribe = window.xivig?.onTerminalData?.((data) => {
+      xtermInstancesRef.current.get(activeTermTabIdRef.current)?.term.write(data);
+    });
     return () => {
       unsubscribe?.();
-      resizeObserver?.disconnect();
-      window.removeEventListener('resize', handleResize);
     };
-  }, [isOpen, activeTab, currentFolderPath]);
+  }, [terminalMounted]);
 
-  // Clean up terminal on unmount
+  // Initialize xterm.js instances for any new terminal tabs and keep the active one sized & focused
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'terminal' || !terminalMounted) return;
+
+    const currentIds = new Set(termTabs.map((t) => t.id));
+    // Dispose xterm instances for closed tabs
+    for (const [id, entry] of xtermInstancesRef.current.entries()) {
+      if (!currentIds.has(id)) {
+        try {
+          entry.term.dispose();
+        } catch {}
+        xtermInstancesRef.current.delete(id);
+      }
+    }
+
+    const fitActive = () => {
+      const entry = xtermInstancesRef.current.get(activeTermTabIdRef.current);
+      const container = termContainersRef.current.get(activeTermTabIdRef.current);
+      if (!entry || !container) return;
+      if (container.clientWidth === 0 || container.clientHeight === 0) return;
+      try {
+        entry.fitAddon.fit();
+        const { cols, rows } = entry.term;
+        if (cols && rows) {
+          window.xivig?.terminalResize?.({ cols, rows, terminalId: activeTermTabIdRef.current });
+        }
+      } catch {}
+    };
+
+    for (const tab of termTabs) {
+      const container = termContainersRef.current.get(tab.id);
+      if (!container) continue;
+
+      const existing = xtermInstancesRef.current.get(tab.id);
+      if (existing && (!existing.term.element || !container.contains(existing.term.element))) {
+        try {
+          existing.term.dispose();
+        } catch {}
+        xtermInstancesRef.current.delete(tab.id);
+      }
+
+      if (!xtermInstancesRef.current.has(tab.id)) {
+        const term = new XTerm({
+          cursorBlink: true,
+          cursorStyle: 'bar',
+          customGlyphs: true,
+          fontSize: terminalFontSize || 13,
+          fontFamily: terminalFontFamily,
+          lineHeight: 1.15,
+          theme: {
+            background: '#13151a',
+            foreground: '#e5e7eb',
+            cursor: '#6c8cff',
+            selectionBackground: 'rgba(108, 140, 255, 0.3)',
+            black: '#191b22',
+            red: '#ef6464',
+            green: '#35b779',
+            yellow: '#e6ad45',
+            blue: '#61afef',
+            magenta: '#c678dd',
+            cyan: '#56b6c2',
+            white: '#e5e7eb',
+          },
+        });
+
+        const fitAddon = new FitAddon();
+        term.loadAddon(fitAddon);
+
+        // Allow panel toggle shortcuts (Ctrl+`, Ctrl+~, Ctrl+J) to bubble up to the app window
+        term.attachCustomKeyEventHandler((event) => {
+          if ((event.ctrlKey || event.metaKey) && (event.key === '`' || event.key === '~' || (!event.shiftKey && event.key.toLowerCase() === 'j'))) {
+            return false;
+          }
+          return true;
+        });
+
+        term.open(container);
+        if (container.clientWidth > 0 && container.clientHeight > 0) {
+          try {
+            fitAddon.fit();
+          } catch {}
+        }
+
+        const tabId = tab.id;
+        term.onData((data) => {
+          window.xivig?.terminalWrite?.({ data, terminalId: tabId });
+        });
+
+        xtermInstancesRef.current.set(tab.id, { term, fitAddon, shell: tab.shell });
+
+        window.xivig?.terminalInit?.({
+          terminalId: tab.id,
+          shell: tab.shell,
+          cwd: tab.cwd || currentFolderPathRef.current || undefined,
+          cols: term.cols || 80,
+          rows: term.rows || 24,
+        });
+      }
+    }
+
+    const activeContainer = termContainersRef.current.get(activeTermTabId);
+    let resizeObserver: ResizeObserver | null = null;
+    if (activeContainer) {
+      resizeObserver = new ResizeObserver(() => {
+        requestAnimationFrame(fitActive);
+      });
+      resizeObserver.observe(activeContainer);
+    }
+
+    window.addEventListener('resize', fitActive);
+    const t1 = setTimeout(() => {
+      fitActive();
+      xtermInstancesRef.current.get(activeTermTabIdRef.current)?.term.focus();
+    }, 50);
+    const t2 = setTimeout(fitActive, 200);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', fitActive);
+    };
+  }, [isOpen, activeTab, terminalMounted, termTabs, activeTermTabId]);
+
+  // Clean up all terminal instances on unmount
   useEffect(() => {
     return () => {
-      if (xtermRef.current) {
-        xtermRef.current.dispose();
-        xtermRef.current = null;
-        fitAddonRef.current = null;
+      for (const entry of xtermInstancesRef.current.values()) {
+        try {
+          entry.term.dispose();
+        } catch {}
       }
+      xtermInstancesRef.current.clear();
     };
   }, []);
 
-  if (!isOpen) return null;
+  if (!isOpen && !terminalMounted) return null;
 
   const panelHeight = isExpanded ? '460px' : '230px';
 
   const handleClear = () => {
-    xtermRef.current?.clear();
+    xtermInstancesRef.current.get(activeTermTabId)?.term.clear();
   };
 
   const handleRestart = () => {
-    xtermRef.current?.clear();
-    window.xivig?.terminalInit?.(currentFolderPath || undefined);
+    const entry = xtermInstancesRef.current.get(activeTermTabId);
+    const tab = termTabs.find((t) => t.id === activeTermTabId);
+    entry?.term.clear();
+    const cols = entry?.term.cols || 80;
+    const rows = entry?.term.rows || 24;
+    window.xivig?.terminalInit?.({
+      terminalId: activeTermTabId,
+      shell: tab?.shell,
+      cwd: tab?.cwd || currentFolderPathRef.current || undefined,
+      cols,
+      rows,
+    });
+    entry?.term.focus();
+  };
+
+  const handleNewTerminalTab = (shellPath?: string, shellName?: string) => {
+    const label = shellName ? `${shellName}` : undefined;
+    addTermTab(label, shellPath, currentFolderPathRef.current || undefined);
+    setShellMenuOpen(false);
+    setBottomTab('terminal');
   };
 
   const handleJumpToProblem = (p: DiagnosticItem) => {
@@ -224,7 +341,7 @@ export const BottomPanel: React.FC = () => {
   };
 
   return (
-    <div style={{ ...panelContainerStyle, height: panelHeight }}>
+    <div style={{ ...panelContainerStyle, height: panelHeight, display: isOpen ? 'flex' : 'none' }}>
       {/* Header bar */}
       <div style={panelHeaderStyle}>
         {/* Tabs */}
@@ -319,6 +436,85 @@ export const BottomPanel: React.FC = () => {
         <div style={actionsGroupStyle}>
           {activeTab === 'terminal' && (
             <>
+              <div ref={shellMenuRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <button
+                  onClick={() => handleNewTerminalTab()}
+                  style={iconBtnStyle}
+                  title="New Terminal Tab"
+                >
+                  <Plus size={13} />
+                </button>
+                <button
+                  onClick={() => setShellMenuOpen((prev) => !prev)}
+                  style={{ ...iconBtnStyle, padding: '4px 3px' }}
+                  title="Select Shell Profile"
+                >
+                  <ChevronDown size={12} />
+                </button>
+                {shellMenuOpen && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      right: 0,
+                      marginTop: '4px',
+                      minWidth: '170px',
+                      backgroundColor: '#202228',
+                      border: '1px solid #363945',
+                      borderRadius: '6px',
+                      padding: '4px 0',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
+                      zIndex: 1000,
+                    }}
+                  >
+                    <div style={{ padding: '4px 10px', fontSize: '10px', fontWeight: 700, color: '#8b92a2', textTransform: 'uppercase' }}>
+                      Launch Profile
+                    </div>
+                    {availableShells.length > 0 ? (
+                      availableShells.map((sh) => (
+                        <button
+                          key={sh.path}
+                          onClick={() => handleNewTerminalTab(sh.path, sh.name)}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '5px 12px',
+                            fontSize: '12px',
+                            color: '#e5e7eb',
+                            backgroundColor: 'transparent',
+                            border: 'none',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#2c303c')}
+                          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                        >
+                          <span>{sh.name}</span>
+                          <span style={{ fontSize: '10px', color: '#8b92a2' }}>{sh.executable}</span>
+                        </button>
+                      ))
+                    ) : (
+                      <button
+                        onClick={() => handleNewTerminalTab()}
+                        style={{
+                          width: '100%',
+                          padding: '5px 12px',
+                          fontSize: '12px',
+                          color: '#e5e7eb',
+                          backgroundColor: 'transparent',
+                          border: 'none',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        Default Shell
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
               <button onClick={handleClear} style={iconBtnStyle} title="Clear Terminal">
                 <Trash2 size={13} />
               </button>
@@ -363,14 +559,17 @@ export const BottomPanel: React.FC = () => {
           <button
             onClick={() => {
               setIsExpanded(!isExpanded);
-              setTimeout(() => fitAddonRef.current?.fit(), 50);
+              setTimeout(() => {
+                const entry = xtermInstancesRef.current.get(activeTermTabIdRef.current);
+                entry?.fitAddon.fit();
+              }, 50);
             }}
             style={iconBtnStyle}
             title={isExpanded ? 'Restore Height' : 'Maximize Panel'}
           >
             {isExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
           </button>
-          <button onClick={() => toggleBottomPanel()} style={iconBtnStyle} title="Close Panel (Ctrl+`)">
+          <button onClick={() => toggleBottomPanel(activeTab)} style={iconBtnStyle} title="Close Panel (Ctrl+`)">
             <X size={14} />
           </button>
         </div>
@@ -378,30 +577,91 @@ export const BottomPanel: React.FC = () => {
 
       {/* Panel Body */}
       <div style={panelBodyStyle}>
-        {/* Terminal Surface */}
-        {activeTab === 'terminal' && (
+        {/* Terminal Surface (multi-tab, kept mounted once opened so closing/switching preserves live sessions) */}
+        {(terminalMounted || activeTab === 'terminal') && (
           <div
             style={{
               width: '100%',
               height: '100%',
               boxSizing: 'border-box',
               backgroundColor: '#13151a',
-              padding: '2px 8px 8px 8px',
               overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
+              display: activeTab === 'terminal' ? 'flex' : 'none',
+              flexDirection: 'row',
             }}
           >
-            <div
-              ref={terminalContainerRef}
-              style={{
-                width: '100%',
-                flex: 1,
-                minHeight: 0,
-                boxSizing: 'border-box',
-                overflow: 'hidden',
-              }}
-            />
+            {/* Active terminal viewport stack */}
+            <div style={{ flex: 1, minWidth: 0, height: '100%', padding: '2px 8px 8px 8px', boxSizing: 'border-box', position: 'relative' }}>
+              {termTabs.map((tab) => (
+                <div
+                  key={tab.id}
+                  ref={(el) => {
+                    if (el) termContainersRef.current.set(tab.id, el);
+                    else termContainersRef.current.delete(tab.id);
+                  }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    display: tab.id === activeTermTabId ? 'block' : 'none',
+                    overflow: 'hidden',
+                  }}
+                />
+              ))}
+            </div>
+
+            {/* Right-side compact tab list when more than one terminal exists */}
+            {termTabs.length > 1 && (
+              <div
+                style={{
+                  width: '150px',
+                  borderLeft: '1px solid var(--xivig-border-subtle)',
+                  backgroundColor: 'var(--xivig-statusbar)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  overflowY: 'auto',
+                  padding: '4px',
+                  gap: '2px',
+                  flexShrink: 0,
+                }}
+              >
+                {termTabs.map((tab) => {
+                  const isActiveTerm = tab.id === activeTermTabId;
+                  return (
+                    <div
+                      key={tab.id}
+                      onClick={() => setActiveTermTabId(tab.id)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '4px 6px',
+                        borderRadius: '4px',
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                        backgroundColor: isActiveTerm ? 'var(--xivig-surface-hover)' : 'transparent',
+                        color: isActiveTerm ? 'var(--xivig-text)' : 'var(--xivig-text-dim)',
+                      }}
+                      title={tab.shell || tab.title}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <TerminalIcon size={11} style={{ flexShrink: 0 }} />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{tab.title}</span>
+                      </span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          closeTermTab(tab.id);
+                        }}
+                        style={{ color: 'var(--xivig-text-dim)', padding: '1px', cursor: 'pointer', display: 'flex', flexShrink: 0 }}
+                        title="Kill Terminal"
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 

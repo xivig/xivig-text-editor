@@ -29,6 +29,7 @@ export interface FileContextMenuProps {
   source?: 'editor' | 'sidebar' | 'sidebar-empty' | 'tab';
   onClose: () => void;
   onRename?: (target: ContextMenuTarget) => void;
+  onDuplicate?: (target: ContextMenuTarget) => void;
   onNewFile?: (dir: string) => void;
   onNewFolder?: (dir: string) => void;
   onOpenFolder?: () => void;
@@ -41,6 +42,7 @@ export const FileContextMenu: React.FC<FileContextMenuProps> = ({
   source,
   onClose,
   onRename,
+  onDuplicate,
   onNewFile,
   onNewFolder,
   onOpenFolder,
@@ -244,7 +246,12 @@ export const FileContextMenu: React.FC<FileContextMenuProps> = ({
 
   const handleDuplicate = async () => {
     onClose();
-    if (!window.xivig?.duplicateFile || target.isDirectory) return;
+    if (target.isDirectory) return;
+    if (onDuplicate) {
+      onDuplicate(target);
+      return;
+    }
+    if (!window.xivig?.duplicateFile) return;
 
     const lastDotIndex = target.name.lastIndexOf('.');
     let baseName = target.name;

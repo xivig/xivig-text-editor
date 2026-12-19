@@ -2,7 +2,26 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.1.0**!
+We are thrilled to announce **XivCode v2.2.0**!
+
+## 🚀 What's New in v2.2.0
+
+### ⚡ Blazing-Fast Startup, Typing & Rendering
+- **Instant Cold Start**: Lazy-loaded heavy panes (`BottomPanel`, previews, debug toolbar) and closed modals, deferred non-critical store and extension startup to idle time, enabled `show: false` + `ready-to-show` window presentation, stopped wiping `GPUCache` on every launch, and compacted session store writes.
+- **Butter-Smooth Editing**: Debounced editor content sync with immediate dirty markers, rAF-throttled cursor updates, non-blocking rainbow brackets, bounded diagnostics/color/LSP extensions, zero-`split('\n')` Minimap & Sticky Scroll, and cached Breadcrumb symbols.
+
+### 📁 New Project & Find Menus, Project Persistence & Explorer Upgrades
+- **Dedicated `Project` & `Find` Menus**: Added a full Sublime-style **Project** menu, consolidated all search/navigation commands into a new **Find** menu (including **Find in Files...**), moved line actions (`Sort`, `Deduplicate`, `Reverse`, `Trim`) to **Selection**, added **Word Wrap** (`Alt+Z`) to **View**, and wired inactive Edit/Selection commands.
+- **Remembers Your Last Project Cleanly**: Reopening XivCode restores your active single- or multi-root project even when no tabs were open—without spawning an extra blank `Untitled-*.txt` tab.
+- **Duplicate File, Drag-and-Drop Move & Keyboard Navigation**: Duplicate files with a locked extension badge (including `.blade.php` and dotfiles), drag files/folders within the Explorer tree with safe move guards and cross-drive support, navigate the Explorer via keyboard, and resize the sidebar freely.
+
+### 💻 Multi-Tab Terminal, Nerd Font Icons, File Encoding & Mixed HTML + PHP
+- **Fixed Terminal Toggle & Added Multi-Tab Terminals**: Closing and reopening the terminal now preserves live shell sessions cleanly, with support for multiple independent shell tabs and profile switching.
+- **Nerd Font / Powerline Glyph Support**: Prioritized Nerd Font/Powerline families with `customGlyphs: true` and tightened `lineHeight` so Powerline prompts and icons render crisply.
+- **Real File Encoding (`UTF-8`, `UTF-8 with BOM`, `UTF-16 LE`, `Windows 1252`)**: Added detection, **Reopen with Encoding**, and **Save with Encoding** from the Status Bar.
+- **Mixed HTML + PHP Highlighting & Formatting**: Fixed syntax highlighting and formatting for `.php` and `.html` files containing PHP blocks and long trailing content.
+
+---
 
 ## 🚀 What's New in v2.1.0
 

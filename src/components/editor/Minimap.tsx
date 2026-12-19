@@ -6,10 +6,11 @@ import { themes } from '../../styles/themes';
 
 interface MinimapProps {
   view: EditorView | null;
-  content: string;
+  docVersion?: number;
+  content?: string;
 }
 
-export const Minimap: React.FC<MinimapProps> = ({ view, content }) => {
+export const Minimap: React.FC<MinimapProps> = ({ view, docVersion = 0, content }) => {
   const isMinimapOpen = useUIStore((state) => state.isMinimapOpen);
   const themeId = useSettingsStore((state) => state.settings.theme);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -17,74 +18,99 @@ export const Minimap: React.FC<MinimapProps> = ({ view, content }) => {
   const [sliderTop, setSliderTop] = useState(0);
   const [sliderHeight, setSliderHeight] = useState(40);
   const isDraggingRef = useRef(false);
+  const lastSizeRef = useRef<{ w: number; h: number; dpr: number }>({ w: 0, h: 0, dpr: 0 });
 
-  // Render document lines on canvas
+  // Render document lines on canvas (debounced + sampled directly from CodeMirror doc, zero split('\n'))
   useEffect(() => {
     if (!isMinimapOpen || !canvasRef.current || !containerRef.current) return;
 
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    let rafId = 0;
+    const timer = setTimeout(() => {
+      rafId = requestAnimationFrame(() => {
+        const canvas = canvasRef.current;
+        const container = containerRef.current;
+        if (!canvas || !container) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
 
-    const isDark = themes[themeId]?.isDark ?? true;
-    const rect = containerRef.current.getBoundingClientRect();
-    const width = rect.width || 80;
-    const height = rect.height || 400;
+        const isDark = themes[themeId]?.isDark ?? true;
+        const rect = container.getBoundingClientRect();
+        const width = Math.max(1, Math.floor(rect.width || 80));
+        const height = Math.max(1, Math.floor(rect.height || 400));
 
-    // Retina display scaling
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.scale(dpr, dpr);
-
-    ctx.clearRect(0, 0, width, height);
-
-    const lines = content.split('\n');
-    const totalLines = lines.length;
-    if (totalLines === 0) return;
-
-    const lineHeight = 3;
-    const maxLinesCanDraw = Math.floor(height / lineHeight);
-    const step = totalLines > maxLinesCanDraw ? totalLines / maxLinesCanDraw : 1;
-
-    for (let i = 0; i < Math.min(totalLines, maxLinesCanDraw); i++) {
-      const lineIndex = Math.floor(i * step);
-      const line = lines[lineIndex] || '';
-      if (!line.trim()) continue;
-
-      const indent = line.search(/\S|$/);
-      const trimmedLen = line.trim().length;
-
-      const startX = 6 + Math.min(indent * 2.5, 30);
-      const lineWidth = Math.min(trimmedLen * 1.8, width - startX - 8);
-      const y = i * lineHeight + 2;
-
-      // Syntax hue tinting based on keywords/symbols and dark/light theme
-      if (isDark) {
-        if (line.includes('function') || line.includes('const') || line.includes('let') || line.includes('import')) {
-          ctx.fillStyle = 'rgba(97, 175, 239, 0.45)'; // blue
-        } else if (line.includes('{') || line.includes('}') || line.includes('class')) {
-          ctx.fillStyle = 'rgba(224, 108, 117, 0.45)'; // reddish
-        } else if (line.includes('//') || line.includes('/*')) {
-          ctx.fillStyle = 'rgba(127, 132, 142, 0.35)'; // gray
-        } else {
-          ctx.fillStyle = 'rgba(229, 231, 235, 0.28)'; // text
+        // Only reallocate GPU canvas backing buffer when dimensions or DPR actually change
+        const dpr = window.devicePixelRatio || 1;
+        const prev = lastSizeRef.current;
+        if (prev.w !== width || prev.h !== height || prev.dpr !== dpr) {
+          canvas.width = width * dpr;
+          canvas.height = height * dpr;
+          lastSizeRef.current = { w: width, h: height, dpr };
         }
-      } else {
-        if (line.includes('function') || line.includes('const') || line.includes('let') || line.includes('import')) {
-          ctx.fillStyle = 'rgba(38, 139, 210, 0.55)'; // solarized blue
-        } else if (line.includes('{') || line.includes('}') || line.includes('class')) {
-          ctx.fillStyle = 'rgba(211, 54, 130, 0.55)'; // solarized magenta
-        } else if (line.includes('//') || line.includes('/*')) {
-          ctx.fillStyle = 'rgba(147, 161, 161, 0.5)'; // solarized gray
-        } else {
-          ctx.fillStyle = 'rgba(7, 54, 66, 0.4)'; // solarized base02 text
-        }
-      }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
 
-      ctx.fillRect(startX, y, Math.max(lineWidth, 4), 1.6);
-    }
-  }, [isMinimapOpen, content, themeId]);
+        const doc = view?.state.doc;
+        const lineHeight = 3;
+        const maxLinesCanDraw = Math.floor(height / lineHeight);
+
+        const fallbackLines = !doc && content ? content.split('\n') : null;
+        const totalLines = doc ? doc.lines : fallbackLines ? fallbackLines.length : 0;
+        if (totalLines === 0) return;
+
+        const step = totalLines > maxLinesCanDraw ? totalLines / maxLinesCanDraw : 1;
+        const drawCount = Math.min(totalLines, maxLinesCanDraw);
+
+        for (let i = 0; i < drawCount; i++) {
+          const lineIndex = Math.min(totalLines - 1, Math.floor(i * step));
+          const line = doc ? doc.line(lineIndex + 1).text : fallbackLines![lineIndex] || '';
+          if (!line) continue;
+
+          // Compute leading indent without allocating via trim() / regex
+          let indent = 0;
+          const len = Math.min(line.length, 160);
+          while (indent < len && (line.charCodeAt(indent) === 32 || line.charCodeAt(indent) === 9)) {
+            indent++;
+          }
+          if (indent === line.length) continue;
+
+          const trimmedLen = Math.min(line.length - indent, 120);
+          const startX = 6 + Math.min(indent * 2.5, 30);
+          const lineWidth = Math.min(trimmedLen * 1.8, width - startX - 8);
+          const y = i * lineHeight + 2;
+
+          // Syntax hue tinting based on keywords/symbols and dark/light theme
+          if (isDark) {
+            if (line.includes('function') || line.includes('const') || line.includes('let') || line.includes('import')) {
+              ctx.fillStyle = 'rgba(97, 175, 239, 0.45)';
+            } else if (line.includes('{') || line.includes('}') || line.includes('class')) {
+              ctx.fillStyle = 'rgba(224, 108, 117, 0.45)';
+            } else if (line.includes('//') || line.includes('/*')) {
+              ctx.fillStyle = 'rgba(127, 132, 142, 0.35)';
+            } else {
+              ctx.fillStyle = 'rgba(229, 231, 235, 0.28)';
+            }
+          } else {
+            if (line.includes('function') || line.includes('const') || line.includes('let') || line.includes('import')) {
+              ctx.fillStyle = 'rgba(38, 139, 210, 0.55)';
+            } else if (line.includes('{') || line.includes('}') || line.includes('class')) {
+              ctx.fillStyle = 'rgba(211, 54, 130, 0.55)';
+            } else if (line.includes('//') || line.includes('/*')) {
+              ctx.fillStyle = 'rgba(147, 161, 161, 0.5)';
+            } else {
+              ctx.fillStyle = 'rgba(7, 54, 66, 0.4)';
+            }
+          }
+
+          ctx.fillRect(startX, y, Math.max(lineWidth, 4), 1.6);
+        }
+      });
+    }, 100);
+
+    return () => {
+      clearTimeout(timer);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [isMinimapOpen, view, docVersion, content, themeId]);
 
   // Track editor scroll position and update viewport slider
   useEffect(() => {

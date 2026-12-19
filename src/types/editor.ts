@@ -7,6 +7,7 @@ export interface EditorDocument {
   isDirty: boolean;
   isPinned?: boolean;
   isReadOnly?: boolean;
+  encoding?: string;
   cursor: {
     line: number;
     col: number;

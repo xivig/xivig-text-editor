@@ -67,7 +67,7 @@ export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
     const doc = documents.find((d) => d.id === docId);
     if (doc) {
       if (doc.path && window.xivig?.saveFile) {
-        const res = await window.xivig.saveFile(doc.path, doc.content);
+        const res = await window.xivig.saveFile(doc.path, doc.content, doc.encoding);
         if (res.success) {
           markDocumentSaved(doc.id, doc.path);
         }
@@ -102,6 +102,17 @@ export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
     >
       <div
         style={tabsScrollContainerStyle}
+        title="Double-click empty area to create a new file"
+        onDoubleClick={(e) => {
+          if (e.target === e.currentTarget) {
+            createNewDocument();
+          }
+        }}
+        onWheel={(e) => {
+          if (e.deltaY !== 0 && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) {
+            e.currentTarget.scrollLeft += e.deltaY;
+          }
+        }}
         onContextMenu={(e) => {
           if (e.target === e.currentTarget) {
             e.preventDefault();
