@@ -22,7 +22,8 @@ export const WrapWithAbbreviationModal: React.FC = () => {
 
   if (!isOpen) return null;
 
-  const syntax = detectEmmetSyntax(activeDoc?.name || activeDoc?.language);
+  const detectedSyntax = detectEmmetSyntax(activeDoc?.language, activeDoc?.name);
+  const syntax = detectedSyntax === 'none' ? 'html' : detectedSyntax;
   const preview = abbr.trim() ? expandEmmet(abbr.trim(), syntax) : null;
   const cleanPreview = preview ? preview.replace(/\$\{[0-9]+(:([^}]*))?\}/g, '$2') : null;
 

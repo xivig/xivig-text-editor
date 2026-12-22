@@ -20,6 +20,9 @@ import {
   ChevronRight,
   Bug,
   Plus,
+  Copy,
+  Check,
+  ClipboardPaste,
 } from 'lucide-react';
 import { useUIStore } from '../../stores/uiStore';
 import { useFileStore } from '../../stores/fileStore';
@@ -29,7 +32,27 @@ import { useBuildStore } from '../../stores/buildStore';
 import { useTerminalStore } from '../../stores/terminalStore';
 import { FileIcon } from '../common/FileIcon';
 import { renderAnsi, formatOutputTimestamp } from '../../utils/ansi';
+import { writeClipboardText, readClipboardText } from '../../utils/clipboard';
 import { DebugConsolePane } from './DebugConsolePane';
+
+function getTerminalBufferText(term: XTerm): string {
+  const buffer = term.buffer.active;
+  const lines: string[] = [];
+  for (let i = 0; i < buffer.length; i++) {
+    const line = buffer.getLine(i);
+    if (!line) continue;
+    const text = line.translateToString(true);
+    if (line.isWrapped && lines.length > 0) {
+      lines[lines.length - 1] += text;
+    } else {
+      lines.push(text);
+    }
+  }
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') {
+    lines.pop();
+  }
+  return lines.join('\n');
+}
 
 export const BottomPanel: React.FC = () => {
   const isOpen = useUIStore((state) => state.isBottomPanelOpen);
@@ -74,10 +97,23 @@ export const BottomPanel: React.FC = () => {
   const [shellMenuOpen, setShellMenuOpen] = useState(false);
   const [collapsedFiles, setCollapsedFiles] = useState<Record<string, boolean>>({});
   const [problemFilter, setProblemFilter] = useState<'all' | 'errors' | 'warnings'>('all');
+  const [copiedTarget, setCopiedTarget] = useState<string | null>(null);
+  const [termContextMenu, setTermContextMenu] = useState<{ x: number; y: number; hasSelection: boolean } | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const termContextMenuRef = useRef<HTMLDivElement>(null);
   const currentFolderPathRef = useRef(currentFolderPath);
   currentFolderPathRef.current = currentFolderPath;
   const activeTermTabIdRef = useRef(activeTermTabId);
   activeTermTabIdRef.current = activeTermTabId;
+
+  const flashCopied = (target: string) => {
+    setCopiedTarget(target);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedTarget(null);
+      copyTimerRef.current = null;
+    }, 1500);
+  };
 
   // Group diagnostics by file (Keep hooks at the very top of component)
   const filteredDiagnostics = React.useMemo(() => {
@@ -123,6 +159,25 @@ export const BottomPanel: React.FC = () => {
     window.addEventListener('mousedown', handleOutside);
     return () => window.removeEventListener('mousedown', handleOutside);
   }, [shellMenuOpen]);
+
+  // Close terminal context menu on outside click or Escape
+  useEffect(() => {
+    if (!termContextMenu) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (termContextMenuRef.current && !termContextMenuRef.current.contains(e.target as Node)) {
+        setTermContextMenu(null);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTermContextMenu(null);
+    };
+    window.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [termContextMenu]);
 
   // Track when the terminal tab has been opened at least once so we can keep all sessions alive when closed
   useEffect(() => {
@@ -203,6 +258,8 @@ export const BottomPanel: React.FC = () => {
           cursorBlink: true,
           cursorStyle: 'bar',
           customGlyphs: true,
+          scrollback: 5000,
+          rightClickSelectsWord: false,
           fontSize: terminalFontSize || 13,
           fontFamily: terminalFontFamily,
           lineHeight: 1.15,
@@ -210,7 +267,7 @@ export const BottomPanel: React.FC = () => {
             background: '#13151a',
             foreground: '#e5e7eb',
             cursor: '#6c8cff',
-            selectionBackground: 'rgba(108, 140, 255, 0.3)',
+            selectionBackground: 'rgba(108, 140, 255, 0.35)',
             black: '#191b22',
             red: '#ef6464',
             green: '#35b779',
@@ -225,11 +282,71 @@ export const BottomPanel: React.FC = () => {
         const fitAddon = new FitAddon();
         term.loadAddon(fitAddon);
 
-        // Allow panel toggle shortcuts (Ctrl+`, Ctrl+~, Ctrl+J) to bubble up to the app window
+        const tabId = tab.id;
+
+        // Handle clipboard shortcuts (Ctrl+C with selection, Ctrl+Shift+C, Ctrl+V, Ctrl+Shift+V, Ctrl+Shift+A)
+        // and allow panel toggle shortcuts (Ctrl+`, Ctrl+~, Ctrl+J) to bubble up to the app window
         term.attachCustomKeyEventHandler((event) => {
-          if ((event.ctrlKey || event.metaKey) && (event.key === '`' || event.key === '~' || (!event.shiftKey && event.key.toLowerCase() === 'j'))) {
+          const isMod = event.ctrlKey || event.metaKey;
+          const lowerKey = event.key.toLowerCase();
+
+          // Panel toggle shortcuts bubble up to the app
+          if (isMod && (event.key === '`' || event.key === '~' || (!event.shiftKey && lowerKey === 'j'))) {
             return false;
           }
+
+          if (isMod && !event.altKey) {
+            // Ctrl+Shift+C: always copy active selection
+            if (event.shiftKey && lowerKey === 'c') {
+              if (event.type === 'keydown') {
+                const selection = term.getSelection();
+                if (selection) {
+                  writeClipboardText(selection).then((ok) => {
+                    if (ok) flashCopied('terminal');
+                  });
+                }
+                event.preventDefault();
+              }
+              return false;
+            }
+
+            // Ctrl+C with active selection: copy instead of sending SIGINT
+            if (!event.shiftKey && lowerKey === 'c' && term.hasSelection()) {
+              if (event.type === 'keydown') {
+                const selection = term.getSelection();
+                if (selection) {
+                  writeClipboardText(selection).then((ok) => {
+                    if (ok) flashCopied('terminal');
+                  });
+                }
+                event.preventDefault();
+              }
+              return false;
+            }
+
+            // Ctrl+V / Ctrl+Shift+V: paste from native clipboard
+            if (lowerKey === 'v') {
+              if (event.type === 'keydown') {
+                readClipboardText().then((text) => {
+                  if (text) {
+                    term.paste(text);
+                  }
+                });
+                event.preventDefault();
+              }
+              return false;
+            }
+
+            // Ctrl+Shift+A (or Cmd+A on macOS): select all terminal output
+            if (lowerKey === 'a' && (event.shiftKey || event.metaKey)) {
+              if (event.type === 'keydown') {
+                term.selectAll();
+                event.preventDefault();
+              }
+              return false;
+            }
+          }
+
           return true;
         });
 
@@ -240,7 +357,6 @@ export const BottomPanel: React.FC = () => {
           } catch {}
         }
 
-        const tabId = tab.id;
         term.onData((data) => {
           window.xivig?.terminalWrite?.({ data, terminalId: tabId });
         });
@@ -284,6 +400,7 @@ export const BottomPanel: React.FC = () => {
   // Clean up all terminal instances on unmount
   useEffect(() => {
     return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
       for (const entry of xtermInstancesRef.current.values()) {
         try {
           entry.term.dispose();
@@ -299,6 +416,48 @@ export const BottomPanel: React.FC = () => {
 
   const handleClear = () => {
     xtermInstancesRef.current.get(activeTermTabId)?.term.clear();
+  };
+
+  const handleCopyTerminal = async (forceAll = false) => {
+    const entry = xtermInstancesRef.current.get(activeTermTabIdRef.current);
+    if (!entry) return;
+    const selection = !forceAll && entry.term.hasSelection() ? entry.term.getSelection() : '';
+    const text = selection || getTerminalBufferText(entry.term);
+    if (!text) return;
+    const ok = await writeClipboardText(text);
+    if (ok) flashCopied('terminal');
+  };
+
+  const handlePasteTerminal = async () => {
+    const entry = xtermInstancesRef.current.get(activeTermTabIdRef.current);
+    if (!entry) return;
+    const text = await readClipboardText();
+    if (text) {
+      entry.term.paste(text);
+      entry.term.focus();
+    }
+  };
+
+  const handleCopyOutput = async () => {
+    if (outputLines.length === 0) return;
+    const text = outputLines.map((l) => l.text).join('\n');
+    const ok = await writeClipboardText(text);
+    if (ok) flashCopied('output');
+  };
+
+  const formatProblemText = (p: DiagnosticItem) =>
+    `[${p.severity.toUpperCase()}] ${p.fileName || p.filePath || 'Untitled'} [${p.line}, ${p.col}]: ${p.message}${p.source ? ` (${p.source})` : ''}`;
+
+  const handleCopyProblem = async (p: DiagnosticItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const ok = await writeClipboardText(formatProblemText(p));
+    if (ok) flashCopied(`problem:${p.id}`);
+  };
+
+  const handleCopyAllProblems = async () => {
+    if (filteredDiagnostics.length === 0) return;
+    const ok = await writeClipboardText(filteredDiagnostics.map(formatProblemText).join('\n'));
+    if (ok) flashCopied('problems');
   };
 
   const handleRestart = () => {
@@ -515,6 +674,14 @@ export const BottomPanel: React.FC = () => {
                   </div>
                 )}
               </div>
+              <button
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleCopyTerminal(false)}
+                style={{ ...iconBtnStyle, color: copiedTarget === 'terminal' ? '#35b779' : iconBtnStyle.color }}
+                title={copiedTarget === 'terminal' ? 'Copied!' : 'Copy Selection or Terminal Output (Ctrl+C / Ctrl+Shift+C)'}
+              >
+                {copiedTarget === 'terminal' ? <Check size={13} /> : <Copy size={13} />}
+              </button>
               <button onClick={handleClear} style={iconBtnStyle} title="Clear Terminal">
                 <Trash2 size={13} />
               </button>
@@ -549,6 +716,13 @@ export const BottomPanel: React.FC = () => {
                 title="Select Build Target (Ctrl+Shift+B)"
               >
                 <Cpu size={13} />
+              </button>
+              <button
+                onClick={handleCopyOutput}
+                style={{ ...iconBtnStyle, color: copiedTarget === 'output' ? '#35b779' : iconBtnStyle.color }}
+                title={copiedTarget === 'output' ? 'Copied!' : 'Copy All Output'}
+              >
+                {copiedTarget === 'output' ? <Check size={13} /> : <Copy size={13} />}
               </button>
               <button onClick={() => clearOutput()} style={iconBtnStyle} title="Clear Output">
                 <Trash2 size={13} />
@@ -591,7 +765,18 @@ export const BottomPanel: React.FC = () => {
             }}
           >
             {/* Active terminal viewport stack */}
-            <div style={{ flex: 1, minWidth: 0, height: '100%', padding: '2px 8px 8px 8px', boxSizing: 'border-box', position: 'relative' }}>
+            <div
+              onContextMenu={(e) => {
+                e.preventDefault();
+                const entry = xtermInstancesRef.current.get(activeTermTabIdRef.current);
+                setTermContextMenu({
+                  x: e.clientX,
+                  y: e.clientY,
+                  hasSelection: Boolean(entry?.term.hasSelection()),
+                });
+              }}
+              style={{ flex: 1, minWidth: 0, height: '100%', padding: '2px 8px 8px 8px', boxSizing: 'border-box', position: 'relative' }}
+            >
               {termTabs.map((tab) => (
                 <div
                   key={tab.id}
@@ -608,6 +793,99 @@ export const BottomPanel: React.FC = () => {
                 />
               ))}
             </div>
+
+            {termContextMenu && (
+              <div
+                ref={termContextMenuRef}
+                style={{
+                  position: 'fixed',
+                  left: Math.min(termContextMenu.x, window.innerWidth - 190),
+                  top: Math.min(termContextMenu.y, window.innerHeight - 180),
+                  minWidth: '170px',
+                  backgroundColor: '#202228',
+                  border: '1px solid #363945',
+                  borderRadius: '6px',
+                  padding: '4px 0',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
+                  zIndex: 2000,
+                }}
+              >
+                <button
+                  disabled={!termContextMenu.hasSelection}
+                  onClick={() => {
+                    handleCopyTerminal(false);
+                    setTermContextMenu(null);
+                  }}
+                  style={{
+                    ...termMenuBtnStyle,
+                    opacity: termContextMenu.hasSelection ? 1 : 0.45,
+                    cursor: termContextMenu.hasSelection ? 'pointer' : 'default',
+                  }}
+                  onMouseEnter={(e) => {
+                    if (termContextMenu.hasSelection) e.currentTarget.style.backgroundColor = '#2c303c';
+                  }}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Copy size={12} /> Copy Selection
+                  </span>
+                  <span style={{ fontSize: '10px', color: '#8b92a2' }}>Ctrl+C</span>
+                </button>
+                <button
+                  onClick={() => {
+                    handleCopyTerminal(true);
+                    setTermContextMenu(null);
+                  }}
+                  style={termMenuBtnStyle}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#2c303c')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Copy size={12} /> Copy All Output
+                  </span>
+                </button>
+                <button
+                  onClick={() => {
+                    handlePasteTerminal();
+                    setTermContextMenu(null);
+                  }}
+                  style={termMenuBtnStyle}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#2c303c')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <ClipboardPaste size={12} /> Paste
+                  </span>
+                  <span style={{ fontSize: '10px', color: '#8b92a2' }}>Ctrl+V</span>
+                </button>
+                <button
+                  onClick={() => {
+                    xtermInstancesRef.current.get(activeTermTabIdRef.current)?.term.selectAll();
+                    setTermContextMenu(null);
+                  }}
+                  style={termMenuBtnStyle}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#2c303c')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                >
+                  <span>Select All</span>
+                  <span style={{ fontSize: '10px', color: '#8b92a2' }}>Ctrl+Shift+A</span>
+                </button>
+                <div style={{ height: '1px', backgroundColor: '#363945', margin: '4px 0' }} />
+                <button
+                  onClick={() => {
+                    handleClear();
+                    setTermContextMenu(null);
+                  }}
+                  style={termMenuBtnStyle}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#2c303c')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Trash2 size={12} /> Clear Terminal
+                  </span>
+                </button>
+              </div>
+            )}
 
             {/* Right-side compact tab list when more than one terminal exists */}
             {termTabs.length > 1 && (
@@ -704,6 +982,23 @@ export const BottomPanel: React.FC = () => {
                   Warnings ({totalWarnings})
                 </button>
               </div>
+              {filteredDiagnostics.length > 0 && (
+                <button
+                  onClick={handleCopyAllProblems}
+                  style={{
+                    ...btnActionStyle,
+                    color: copiedTarget === 'problems' ? '#35b779' : btnActionStyle.color,
+                  }}
+                  title="Copy all displayed problems"
+                >
+                  {copiedTarget === 'problems' ? (
+                    <Check size={11} style={{ marginRight: '4px' }} />
+                  ) : (
+                    <Copy size={11} style={{ marginRight: '4px' }} />
+                  )}
+                  {copiedTarget === 'problems' ? 'Copied' : 'Copy All'}
+                </button>
+              )}
             </div>
 
             {/* List */}
@@ -754,7 +1049,10 @@ export const BottomPanel: React.FC = () => {
                                 style={problemRowStyle}
                               >
                                 <IconComponent size={12} color={iconColor} style={{ marginRight: '8px', flexShrink: 0 }} />
-                                <span style={{ flex: 1, color: 'var(--xivig-text)', fontSize: '12px', marginRight: '8px' }}>
+                                <span
+                                  className="xivig-selectable"
+                                  style={{ flex: 1, color: 'var(--xivig-text)', fontSize: '12px', marginRight: '8px', userSelect: 'text' }}
+                                >
                                   {prob.message}
                                 </span>
                                 <span style={{ fontSize: '11px', color: 'var(--xivig-text-dim)', flexShrink: 0 }}>
@@ -773,6 +1071,21 @@ export const BottomPanel: React.FC = () => {
                                 >
                                   {prob.source}
                                 </span>
+                                <button
+                                  onClick={(e) => handleCopyProblem(prob, e)}
+                                  title={copiedTarget === `problem:${prob.id}` ? 'Copied!' : 'Copy error message'}
+                                  style={{
+                                    marginLeft: '6px',
+                                    padding: '2px 4px',
+                                    borderRadius: '3px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    color: copiedTarget === `problem:${prob.id}` ? '#35b779' : 'var(--xivig-text-dim)',
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  {copiedTarget === `problem:${prob.id}` ? <Check size={11} /> : <Copy size={11} />}
+                                </button>
                               </div>
                             );
                           })}
@@ -821,6 +1134,21 @@ export const BottomPanel: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  onClick={handleCopyOutput}
+                  style={{
+                    ...btnActionStyle,
+                    color: copiedTarget === 'output' ? '#35b779' : btnActionStyle.color,
+                  }}
+                  title="Copy Output Log"
+                >
+                  {copiedTarget === 'output' ? (
+                    <Check size={12} style={{ marginRight: '4px' }} />
+                  ) : (
+                    <Copy size={12} style={{ marginRight: '4px' }} />
+                  )}
+                  {copiedTarget === 'output' ? 'Copied' : 'Copy'}
+                </button>
                 <button
                   onClick={() => clearOutput()}
                   style={btnActionStyle}
@@ -898,6 +1226,7 @@ export const BottomPanel: React.FC = () => {
                         {formatOutputTimestamp(line.timestamp)}
                       </span>
                       <pre
+                        className="xivig-selectable"
                         style={{
                           margin: 0,
                           flex: 1,
@@ -907,6 +1236,7 @@ export const BottomPanel: React.FC = () => {
                           whiteSpace: 'pre-wrap',
                           wordBreak: 'break-all',
                           minWidth: 0,
+                          userSelect: 'text',
                         }}
                       >
                         {renderAnsi(line.text, color)}
@@ -934,6 +1264,20 @@ const panelContainerStyle: React.CSSProperties = {
   overflow: 'hidden',
   transition: 'height 0.15s ease',
   flexShrink: 0,
+};
+
+const termMenuBtnStyle: React.CSSProperties = {
+  width: '100%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  padding: '5px 12px',
+  fontSize: '12px',
+  color: '#e5e7eb',
+  backgroundColor: 'transparent',
+  border: 'none',
+  cursor: 'pointer',
+  textAlign: 'left',
 };
 
 const panelHeaderStyle: React.CSSProperties = {
@@ -1006,6 +1350,7 @@ const problemsContainerStyle: React.CSSProperties = {
 const problemsSubHeaderStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
+  justifyContent: 'space-between',
   padding: '4px 10px',
   borderBottom: '1px solid var(--xivig-border-subtle)',
   backgroundColor: 'var(--xivig-statusbar)',

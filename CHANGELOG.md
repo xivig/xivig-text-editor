@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.2.2] - 2026-12-22 — *Release 2.2.2: Terminal One-Click Copy & Error Selection + Strict Emmet Language Scoping*
+
+### 🐛 Bug Fixes & Improvements
+* **Terminal One-Click Copy, Clipboard Shortcuts & Error Message Selection**: Added `Ctrl+C` / `Cmd+C` (copies active selection instead of sending SIGINT; sends SIGINT when nothing is selected), `Ctrl+Shift+C`, `Ctrl+V` / `Ctrl+Shift+V` / `Cmd+V` (native clipboard + `term.paste`), and `Ctrl+Shift+A` / `Cmd+A` handling in `src/components/terminal/BottomPanel.tsx`; increased `scrollback` to `5000`; disabled `rightClickSelectsWord` so right-clicking never replaces a dragged error selection; added a selection-aware right-click context menu (**Copy Selection**, **Copy All Output**, **Paste**, **Select All**, **Clear Terminal**); added one-click **Copy** buttons with checkmark feedback across Terminal (copies selection or full buffer preserving wrapped lines), Output, Problems (**Copy All** + per-row copy), and `DebugConsolePane.tsx`; and enabled selectable error text via `.xivig-selectable` in `src/styles/global.css`.
+* **Fixed Emmet Auto-Converting Words to HTML Tags in Python & Non-Markup Files**: Added `'none'` to `EmmetSyntax` in `src/components/editor/emmet/emmetEngine.ts` and restricted `detectEmmetSyntax()` strictly to markup/template files, CSS/preprocessors, and JSX/TSX (all other languages return `'none'`). Added `resolveEmmetSyntaxAtPosition()` (reusing exported `detectEmbeddedContext()` from `src/utils/commentUtils.ts`) to disable HTML Emmet inside PHP (`<?php`/`@php`) and `<script>` blocks and switch to CSS inside `<style>`. Added `isInsideHtmlTagOrComment()`, `KNOWN_HTML_TAGS`, and `isPlausibleHtmlAbbreviation()` guards on autocomplete and `Tab` so plain words like `welcome` or `submitBtn` and tag attributes never expand unexpectedly, while keeping standard HTML tags, custom elements, Emmet operators, and explicit `Ctrl+E` expansion working. Updated `Editor.tsx` (fast-pathing before `doc.toString()`), `Menubar.tsx`, `CommandPalette.tsx`, and `WrapWithAbbreviationModal.tsx`.
+
+---
+
 ## [2.2.1] - 2026-12-19 — *Release 2.2.1: Language- & Context-Aware Comment Toggling*
 
 ### 🐛 Bug Fixes

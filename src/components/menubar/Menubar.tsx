@@ -8,7 +8,7 @@ import { FEATURED_THEME_PILLS, themes, ThemeId } from '../../styles/themes';
 import { useBuildStore } from '../../stores/buildStore';
 import { useLiveServerStore } from '../../stores/liveServerStore';
 import { getActiveEditorView } from '../editor/editorViewRegistry';
-import { expandEmmetCommand, detectEmmetSyntax } from '../editor/emmet';
+import { expandEmmetCommand, resolveEmmetSyntaxAtPosition } from '../editor/emmet';
 import { beautifyActiveEditor, autoIndentAndFormatEditor } from '../../utils/beautify';
 import {
   useLspStore,
@@ -688,7 +688,15 @@ export const Menubar: React.FC = () => {
         action: () => {
           const view = getActiveEditorView();
           if (view && activeDoc) {
-            expandEmmetCommand(view, detectEmmetSyntax(activeDoc.name || activeDoc.language));
+            expandEmmetCommand(
+              view,
+              resolveEmmetSyntaxAtPosition(
+                activeDoc.language,
+                activeDoc.name,
+                view.state.doc.toString(),
+                view.state.selection.main.head
+              )
+            );
           }
         },
       },

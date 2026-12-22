@@ -48,7 +48,7 @@ import { autoRenameTagExtension } from './autoRenameTag';
 import { cssColorHighlighterExtension } from './colorHighlighter';
 import { getCustomSnippetSource } from './snippets';
 import { createLanguageCompletionSource } from './completions';
-import { expandEmmetCommand, createEmmetCompletionSource, detectEmmetSyntax } from './emmet';
+import { expandEmmetCommand, createEmmetCompletionSource, detectEmmetSyntax, resolveEmmetSyntaxAtPosition } from './emmet';
 import { htmlLinkedFilesTooltip } from './htmlLinkedFiles';
 import { createDiagnosticsLinter } from './diagnosticsLinter';
 import { hoverDocsExtension, parameterHintsExtension, codeIntelligenceKeymap } from './codeIntelligence';
@@ -347,7 +347,16 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
             createTailwindCompletionSource(),
             createBootstrapCompletionSource(),
             createHtmlCssCompletionSource(),
-            createEmmetCompletionSource(() => detectEmmetSyntax(activeDoc.name || activeDoc.language)),
+            createEmmetCompletionSource((ctx) => {
+              const baseSyntax = detectEmmetSyntax(activeDoc.language, activeDoc.name);
+              if (baseSyntax !== 'html') return baseSyntax;
+              return resolveEmmetSyntaxAtPosition(
+                activeDoc.language,
+                activeDoc.name,
+                ctx.state.doc.toString(),
+                ctx.pos
+              );
+            }),
             createLanguageCompletionSource(() => activeDoc.name || activeDoc.language),
             getCustomSnippetSource(activeDoc.language || activeDoc.name),
             ...(isVeryLargeForWordScan ? [] : [completeAnyWord]),
@@ -378,12 +387,36 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
             key: 'Tab',
             run: (v) => {
               if (acceptCompletion(v)) return true;
-              return expandEmmetCommand(v, detectEmmetSyntax(activeDoc.name || activeDoc.language));
+              const baseSyntax = detectEmmetSyntax(activeDoc.language, activeDoc.name);
+              if (baseSyntax === 'none') return false;
+              const syntax =
+                baseSyntax === 'html'
+                  ? resolveEmmetSyntaxAtPosition(
+                      activeDoc.language,
+                      activeDoc.name,
+                      v.state.doc.toString(),
+                      v.state.selection.main.head
+                    )
+                  : baseSyntax;
+              return expandEmmetCommand(v, syntax, false);
             },
           },
           {
             key: 'Ctrl-e',
-            run: (v) => expandEmmetCommand(v, detectEmmetSyntax(activeDoc.name || activeDoc.language)),
+            run: (v) => {
+              const baseSyntax = detectEmmetSyntax(activeDoc.language, activeDoc.name);
+              if (baseSyntax === 'none') return false;
+              const syntax =
+                baseSyntax === 'html'
+                  ? resolveEmmetSyntaxAtPosition(
+                      activeDoc.language,
+                      activeDoc.name,
+                      v.state.doc.toString(),
+                      v.state.selection.main.head
+                    )
+                  : baseSyntax;
+              return expandEmmetCommand(v, syntax, true);
+            },
           },
           {
             key: 'Ctrl-Alt-b',

@@ -2,7 +2,20 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.2.1**!
+We are thrilled to announce **XivCode v2.2.2**!
+
+## 🚀 What's New in v2.2.2
+
+### 💻 Terminal One-Click Copy & Error Selection
+- **Copy/Paste That Just Works**: `Ctrl+C` copies selected terminal text instead of sending SIGINT (and sends SIGINT normally when nothing is selected). Added `Ctrl+Shift+C`, `Ctrl+V` / `Ctrl+Shift+V`, `Ctrl+Shift+A`, and a right-click context menu (**Copy Selection**, **Copy All Output**, **Paste**, **Select All**, **Clear Terminal**).
+- **One-Click Copy Everywhere**: Added **Copy** buttons with checkmark feedback to **Terminal** (copies selection or full buffered output), **Output**, **Problems** (**Copy All** + per-row copy), and **Debug Console**.
+- **Selectable Error Logs & Deeper History**: Enabled drag-selection on error messages in **Output**, **Problems**, and **Debug Console**, increased terminal `scrollback` to `5000`, and turned off `rightClickSelectsWord` so right-clicking never clears a dragged selection.
+
+### ⚡ Fixed Emmet Expanding Words into HTML Tags in Python & Other Files
+- **Strictly Scoped to Markup, CSS & JSX/TSX**: Emmet no longer runs in Python, JS, TS, C/C++, Java, Go, Rust, SQL, YAML, Markdown, or other non-markup files, and automatically disables inside `<?php ... ?>`, `@php ... @endphp`, and `<script>` blocks (switching to CSS inside `<style>`).
+- **Smarter HTML/JSX Guardrails**: Stops Emmet from firing inside opening tag attributes or HTML comments and avoids turning arbitrary plain words into `<word></word>` tags on autocomplete/`Tab` (while keeping standard tags, custom elements, Emmet operators, and explicit `Ctrl+E` working).
+
+---
 
 ## 🚀 What's New in v2.2.1
 

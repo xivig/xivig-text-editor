@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Trash2, Terminal, ArrowRight } from 'lucide-react';
+import { Trash2, Copy, Check } from 'lucide-react';
 import { useDebugStore } from '../../stores/debugStore';
+import { writeClipboardText } from '../../utils/clipboard';
 
 export const DebugConsolePane: React.FC = () => {
   const consoleMessages = useDebugStore((state) => state.consoleMessages);
@@ -10,7 +11,18 @@ export const DebugConsolePane: React.FC = () => {
   const sessionState = useDebugStore((state) => state.sessionState);
 
   const [inputVal, setInputVal] = useState('');
+  const [copied, setCopied] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const handleCopyAll = async () => {
+    if (consoleMessages.length === 0) return;
+    const text = consoleMessages.map((m) => m.text).join('\n');
+    const ok = await writeClipboardText(text);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }
+  };
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -56,17 +68,26 @@ export const DebugConsolePane: React.FC = () => {
         <span style={{ color: 'var(--xivig-text-dim, #646b7a)' }}>
           Debug Console ({sessionState.toUpperCase()})
         </span>
-        <button
-          onClick={clearConsole}
-          title="Clear Console"
-          style={{ background: 'none', border: 'none', color: 'var(--xivig-text-dim, #646b7a)', cursor: 'pointer', padding: '2px' }}
-        >
-          <Trash2 size={12} />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <button
+            onClick={handleCopyAll}
+            title={copied ? 'Copied!' : 'Copy All Console Output'}
+            style={{ background: 'none', border: 'none', color: copied ? '#35b779' : 'var(--xivig-text-dim, #646b7a)', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center' }}
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
+          <button
+            onClick={clearConsole}
+            title="Clear Console"
+            style={{ background: 'none', border: 'none', color: 'var(--xivig-text-dim, #646b7a)', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center' }}
+          >
+            <Trash2 size={12} />
+          </button>
+        </div>
       </div>
 
       {/* Messages */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <div className="xivig-selectable" style={{ flex: 1, overflowY: 'auto', padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: '4px', userSelect: 'text' }}>
         {consoleMessages.length === 0 ? (
           <div style={{ color: 'var(--xivig-text-dim, #646b7a)', fontStyle: 'italic', padding: '12px 0' }}>
             Debug console is ready. Type an expression below to evaluate.

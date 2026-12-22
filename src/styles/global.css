@@ -9,6 +9,12 @@
   user-select: none;
 }
 
+.xivig-selectable,
+.xivig-selectable * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 html, body, #root {
   width: 100%;
   height: 100%;

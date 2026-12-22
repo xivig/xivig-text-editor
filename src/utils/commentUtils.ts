@@ -7,7 +7,7 @@ export interface CommentTokens {
   block?: { open: string; close: string };
 }
 
-type EmbeddedContext = 'html' | 'blade' | 'php' | 'css' | 'js';
+export type EmbeddedContext = 'html' | 'blade' | 'php' | 'css' | 'js';
 
 const MIXED_TEMPLATE_EXTS = new Set([
   'html',
@@ -462,7 +462,7 @@ function sniffTokensFromContent(docText: string): CommentTokens | null {
  * Linearly scan document text from 0 up to `targetPos` to determine whether the cursor
  * sits inside HTML/Blade markup, PHP (`<?php`/`<?=`/`<?`/`@php`), `<style>`, or `<script>`.
  */
-function detectEmbeddedContext(docText: string, targetPos: number, isBlade: boolean): EmbeddedContext {
+export function detectEmbeddedContext(docText: string, targetPos: number, isBlade: boolean): EmbeddedContext {
   const len = Math.min(targetPos, docText.length);
   let mode: EmbeddedContext = isBlade ? 'blade' : 'html';
   let i = 0;
