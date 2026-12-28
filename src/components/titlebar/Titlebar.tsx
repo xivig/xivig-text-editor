@@ -48,7 +48,7 @@ export const Titlebar: React.FC = () => {
           />
         </div>
         <span style={brandTextStyle}>XivCode</span>
-        <span style={versionPillStyle}>v2.2.2</span>
+        <span style={versionPillStyle}>v2.3.0</span>
       </div>
 
       {/* Modern Centered Command Center Pill */}

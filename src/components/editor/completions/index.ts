@@ -153,7 +153,16 @@ export function createLanguageCompletionSource(getLanguage: () => string) {
       }
 
       default: {
-        // For other languages or mixed formats, attempt relevant completion sources gracefully
+        // Only run PHP/Laravel/HTML fallback completions for template/unknown web files,
+        // never for systems languages like Rust (::, ->, Vec<T>), C++, Go, Java, Python, etc.
+        const lowerRaw = rawLang.toLowerCase();
+        const lowerName = docName.toLowerCase();
+        const isNonWebCode =
+          /\.(rs|c|h|cpp|cc|cxx|hpp|go|java|kt|kts|swift|py|rb|pl|sql|toml|yaml|yml|json|md|sh|bash|bat|cmd|ps1|ini|env)$/.test(lowerName) ||
+          /\.(rs|c|h|cpp|cc|cxx|hpp|go|java|kt|kts|swift|py|rb|pl|sql|toml|yaml|yml|json|md|sh|bash|bat|cmd|ps1|ini|env)$/.test(lowerRaw) ||
+          ['rust', 'rs', 'c', 'cpp', 'c++', 'go', 'golang', 'java', 'kotlin', 'swift', 'python', 'py', 'ruby', 'perl', 'sql', 'toml', 'yaml', 'yml', 'json', 'markdown', 'md', 'shell', 'bash', 'bat', 'cmd', 'powershell', 'ini'].includes(lowerRaw);
+        if (isNonWebCode) break;
+
         if (lineTextBefore.includes('->') || lineTextBefore.includes('::') || lineTextBefore.includes('@')) {
           const laravelRes = laravelCompletionSource(context);
           if (laravelRes && laravelRes.options.length > 0) return laravelRes;

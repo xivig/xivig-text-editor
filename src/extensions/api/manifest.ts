@@ -1,6 +1,6 @@
 import { ExtensionManifest } from './types';
 
-const APP_VERSION = '2.2.2';
+const APP_VERSION = '2.3.0';
 
 export interface ManifestValidationResult {
   valid: boolean;

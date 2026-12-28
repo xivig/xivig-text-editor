@@ -2,7 +2,21 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.2.2**!
+We are thrilled to announce **XivCode v2.3.0**!
+
+## 🚀 What's New in v2.3.0
+
+### 🦀 Complete Rust Language Pack
+- **Smart Rust Autocomplete**: Expanded keywords, prelude types, traits, 26 standard macros (`println!`, `format!`, `vec!`, `dbg!`, `todo!`, etc.), 41 dot-method completions (`.unwrap()`, `.map()`, `.collect()`, `.iter()`, `.await`, etc.), and `#[derive(...)]` / `#[test]` attributes — strictly scoped to Rust files (and TOML completions to `.toml` files), with Laravel/HTML completions blocked from leaking into Rust (`::`, `->`, `<T>`).
+- **Hover Docs & 16 Snippets**: Added hover docs and parameter hints for Rust core types, traits, macros, and methods, plus 16 idiomatic snippets (`main`, `fn`, `pfn`, `afn`, `struct`, `enum`, `trait`, `impl`, `impltrait`, `match`, `iflet`, `for`, `pln`, `test`, `tests`, `derive`).
+- **Breadcrumbs, Go to Definition & Diagnostics**: Wired Rust symbol extraction into Breadcrumbs, `@` Quick Open, and `F12` (fixing `#[attributes]` being treated as Markdown headings), plus `Cargo.toml` manifest validation in the Problems panel.
+- **TOML Syntax Highlighting & Cargo Targets**: Added native TOML highlighting for `Cargo.toml` / `Cargo.lock` and added `Cargo: Run`, `Check`, `Build`, `Build (Release)`, `Test`, `Clippy`, and standalone `rustc: Compile & Run` build targets.
+
+### 🐛 `.env` & Dotfile Rename Fixes
+- **Reliable Renaming for Dotfiles & Individual Files**: Fixed `file:rename` authorization for known workspaces and individually opened files (like `.env`), preserving strict symlink-escape guards.
+- **Better Rename Modal & Live Language Refresh**: Replaced `alert()` with inline validation errors, fixed drive-root paths, added `Escape` close, selects full dotfile names on focus (base name for normal files), keeps renamed files visible in the tree, and refreshes syntax highlighting/comments/Emmet when a tab's extension changes.
+
+---
 
 ## 🚀 What's New in v2.2.2
 

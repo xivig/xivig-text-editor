@@ -679,7 +679,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         if (docLower === oldLower) {
           changed = true;
           const updatedName = newNorm.split('/').pop() || d.name;
-          return { ...d, path: newPath, name: updatedName };
+          const prevLangLower = (d.language || '').toLowerCase();
+          const shouldUpdateLang =
+            !prevLangLower ||
+            prevLangLower === 'text' ||
+            prevLangLower === 'plaintext' ||
+            prevLangLower === d.name.toLowerCase();
+          return {
+            ...d,
+            path: newPath,
+            name: updatedName,
+            language: shouldUpdateLang ? updatedName : d.language,
+          };
         }
         if (isDirectory && docLower.startsWith(`${oldLower}/`)) {
           changed = true;

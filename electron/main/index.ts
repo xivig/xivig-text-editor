@@ -944,10 +944,35 @@ ipcMain.handle('file:rename', async (event, { oldPath, newPath }: { oldPath: str
   try {
     const safeOld = validatePathInput(oldPath);
     const safeNew = validatePathInput(newPath);
+
+    // Auto-authorize if source/destination sit inside any known recent workspace
+    try {
+      const recentWs = getRecentWorkspaces(50);
+      for (const w of recentWs) {
+        const wsResolved = path.resolve(w.path);
+        const relOld = path.relative(wsResolved, safeOld);
+        const relNew = path.relative(wsResolved, safeNew);
+        if (
+          !relOld.startsWith('..') && !path.isAbsolute(relOld) &&
+          !relNew.startsWith('..') && !path.isAbsolute(relNew)
+        ) {
+          addApprovedWorkspace(targetWin.id, wsResolved);
+        }
+      }
+    } catch {}
+
     assertImmediateDestructiveAuthorization(targetWin.id, safeOld, 'file:rename (source)');
+
+    // Allow in-place renaming of an individually opened file (e.g. `.env` opened directly without a workspace folder)
+    // Only pre-approve non-existing targets so existing symlinks escaping the workspace are never bypassed.
+    const sameDir = path.dirname(safeOld).toLowerCase() === path.dirname(safeNew).toLowerCase();
+    const isSamePath = safeOld.toLowerCase() === safeNew.toLowerCase();
+    if (sameDir && !isSamePath && !fsSync.existsSync(safeNew) && !isPathAuthorized(targetWin.id, safeNew)) {
+      addApprovedFile(targetWin.id, safeNew);
+    }
+
     assertImmediateDestructiveAuthorization(targetWin.id, safeNew, 'file:rename (destination)');
 
-    const isSamePath = safeOld.toLowerCase() === safeNew.toLowerCase();
     if (!isSamePath && fsSync.existsSync(safeNew)) {
       return { success: false, error: `A file or folder already exists at "${path.basename(safeNew)}"` };
     }
@@ -1266,8 +1291,8 @@ ipcMain.handle('updater:check', async (event) => {
   if (!validateIpcSender(event)) {
     return {
       updateAvailable: false,
-      currentVersion: app.getVersion() || '2.2.2',
-      latestVersion: app.getVersion() || '2.2.2',
+      currentVersion: app.getVersion() || '2.3.0',
+      latestVersion: app.getVersion() || '2.3.0',
       error: 'Unauthorized IPC invocation',
     };
   }
@@ -1305,7 +1330,7 @@ ipcMain.handle('app:info', async (event) => {
   if (!validateIpcSender(event)) return null;
   return {
     name: app.getName() || 'XivCode',
-    version: app.getVersion() || '2.2.2',
+    version: app.getVersion() || '2.3.0',
     electron: process.versions.electron,
     node: process.versions.node,
     chrome: process.versions.chrome,

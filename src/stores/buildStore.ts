@@ -479,15 +479,68 @@ export const useBuildStore = create<BuildState>((set, get) => {
             description: `Execute Windows batch script (${docName}) in Command Prompt`,
             category: 'bat',
           });
-        } else if (ext === 'rs') {
-          targets.push({
-            id: 'rust-cargo-run',
-            name: 'Cargo: Run Project',
-            command: 'cargo',
-            args: ['run'],
-            description: 'Build and run Rust application with cargo',
-            category: 'general',
-          });
+        } else if (ext === 'rs' || docName.toLowerCase() === 'cargo.toml') {
+          targets.push(
+            {
+              id: 'rust-cargo-run',
+              name: 'Cargo: Run Project',
+              command: 'cargo',
+              args: ['run'],
+              description: 'Build and run Rust application with cargo',
+              category: 'general',
+            },
+            {
+              id: 'rust-cargo-check',
+              name: 'Cargo: Check',
+              command: 'cargo',
+              args: ['check'],
+              description: 'Typecheck and borrow-check Rust project without linking',
+              category: 'general',
+            },
+            {
+              id: 'rust-cargo-build',
+              name: 'Cargo: Build',
+              command: 'cargo',
+              args: ['build'],
+              description: 'Compile Rust project in debug mode',
+              category: 'general',
+            },
+            {
+              id: 'rust-cargo-build-release',
+              name: 'Cargo: Build (Release)',
+              command: 'cargo',
+              args: ['build', '--release'],
+              description: 'Compile optimized release binary with cargo',
+              category: 'general',
+            },
+            {
+              id: 'rust-cargo-test',
+              name: 'Cargo: Test',
+              command: 'cargo',
+              args: ['test'],
+              description: 'Run Rust unit and integration tests',
+              category: 'general',
+            },
+            {
+              id: 'rust-cargo-clippy',
+              name: 'Cargo: Clippy (Lint)',
+              command: 'cargo',
+              args: ['clippy'],
+              description: 'Run Clippy lints for idiomatic Rust suggestions',
+              category: 'general',
+            }
+          );
+          if (ext === 'rs') {
+            targets.push({
+              id: 'rust-rustc-run',
+              name: `rustc: Compile & Run ${docName}`,
+              command: 'rustc',
+              args: [docPath, '-o', outExe],
+              secondaryCommand: { command: outExe, args: [] },
+              description: `Compile and run standalone Rust file ${docName} with rustc`,
+              category: 'general',
+            });
+          }
         } else if (ext === 'html') {
           targets.push({
             id: 'open-html',

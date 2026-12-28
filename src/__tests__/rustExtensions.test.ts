@@ -11,7 +11,10 @@ import {
   buildRustPanicBreakpointArgs,
   parseCratesDependencies,
   checkCratesUpdates,
+  RUST_DOCS,
 } from '../extensions/builtin/rust';
+import { extractDocumentSymbols } from '../components/editor/codeIntelligence';
+import { detectLanguageName, getLanguageExtension, tomlLanguage } from '../components/editor/languageSupport';
 import { EditorState } from '@codemirror/state';
 import { CompletionContext } from '@codemirror/autocomplete';
 
@@ -207,6 +210,61 @@ tokio = "1.30.0"
 
       expect(results[1].hasUpdate).toBe(false);
       expect(results[1].latest).toBe('1.36.0');
+    });
+  });
+
+  describe('Rust Language Pack', () => {
+    it('scopes Rust and TOML completions when predicate is provided', () => {
+      const state = EditorState.create({ doc: 'fn ' });
+      const ctx = new CompletionContext(state, 2, true);
+
+      const nonRust = createRustCompletionSource(() => false);
+      expect(nonRust(ctx)).toBeNull();
+
+      const rustOnly = createRustCompletionSource(() => true);
+      expect(rustOnly(ctx)?.options.some((o) => o.label === 'fn')).toBe(true);
+
+      const tomlState = EditorState.create({ doc: '[pac' });
+      const tomlCtx = new CompletionContext(tomlState, 4, true);
+      expect(createTomlCompletionSource(() => false)(tomlCtx)).toBeNull();
+      expect(createTomlCompletionSource(() => true)(tomlCtx)?.options.length).toBeGreaterThan(0);
+    });
+
+    it('provides Rust macro, dot-method, and attribute completions', () => {
+      const macroState = EditorState.create({ doc: 'pri' });
+      const macroRes = createRustCompletionSource(() => true)(new CompletionContext(macroState, 3, true));
+      expect(macroRes?.options.some((o) => o.label === 'println!')).toBe(true);
+
+      const methodState = EditorState.create({ doc: 'val.unw' });
+      const methodRes = createRustCompletionSource(() => true)(new CompletionContext(methodState, 7, true));
+      expect(methodRes?.options.some((o) => o.label === 'unwrap()')).toBe(true);
+
+      const attrState = EditorState.create({ doc: '#[der' });
+      const attrRes = createRustCompletionSource(() => true)(new CompletionContext(attrState, 5, true));
+      expect(attrRes?.options.some((o) => o.label === '#[derive(Debug, Clone)]')).toBe(true);
+    });
+
+    it('extracts Rust symbols without treating #[attributes] as Markdown headings', () => {
+      const code = `
+#[derive(Debug, Clone)]
+pub struct User {
+  pub name: String,
+}
+
+#[test]
+fn creates_user() {}
+      `;
+      const symbols = extractDocumentSymbols(code, 'rust');
+      expect(symbols.some((s) => s.kind === 'heading')).toBe(false);
+      expect(symbols.some((s) => s.name === 'User' && s.kind === 'class')).toBe(true);
+      expect(symbols.some((s) => s.name === 'creates_user()' && s.kind === 'function')).toBe(true);
+    });
+
+    it('resolves TOML syntax highlighting and Rust hover docs', () => {
+      expect(getLanguageExtension('Cargo.toml')).toBe(tomlLanguage);
+      expect(detectLanguageName('Cargo.toml')).toBe('TOML');
+      expect(RUST_DOCS.Option?.signature).toContain('enum Option<T>');
+      expect(RUST_DOCS.println?.name).toBe('println!');
     });
   });
 });

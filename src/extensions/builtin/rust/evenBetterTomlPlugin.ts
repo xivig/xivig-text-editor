@@ -120,8 +120,9 @@ export function validateCargoToml(tomlContent: string): { valid: boolean; errors
 /**
  * Autocompletion for Cargo.toml sections.
  */
-export function createTomlCompletionSource() {
+export function createTomlCompletionSource(isTomlFile?: () => boolean) {
   return (context: CompletionContext): CompletionResult | null => {
+    if (isTomlFile && !isTomlFile()) return null;
     const word = context.matchBefore(/\[?[a-zA-Z0-9_.-]*/);
     if (!word || (word.from === word.to && !context.explicit)) return null;
 

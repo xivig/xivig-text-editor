@@ -152,9 +152,24 @@ export const pythonSnippets: Completion[] = [
 ];
 
 export const rustSnippets: Completion[] = [
+  snippetCompletion('fn main() {\n\t${1:println!("Hello, world!");}\n}', {
+    label: 'main',
+    detail: 'Rust main function',
+    type: 'snippet',
+  }),
   snippetCompletion('fn ${1:name}(${2:params}) -> ${3:()} {\n\t${4:todo!()}\n}', {
     label: 'fn',
     detail: 'Rust function',
+    type: 'snippet',
+  }),
+  snippetCompletion('pub fn ${1:name}(${2:params}) -> ${3:()} {\n\t${4:todo!()}\n}', {
+    label: 'pfn',
+    detail: 'Public Rust function',
+    type: 'snippet',
+  }),
+  snippetCompletion('async fn ${1:name}(${2:params}) -> ${3:Result<(), Box<dyn std::error::Error>>} {\n\t${4:Ok(())}\n}', {
+    label: 'afn',
+    detail: 'Async Rust function',
     type: 'snippet',
   }),
   snippetCompletion('#[derive(Debug, Clone)]\npub struct ${1:Name} {\n\t${2:field}: ${3:String},\n}', {
@@ -162,14 +177,59 @@ export const rustSnippets: Completion[] = [
     detail: 'Rust struct with derives',
     type: 'snippet',
   }),
+  snippetCompletion('#[derive(Debug, Clone, PartialEq, Eq)]\npub enum ${1:Name} {\n\t${2:Variant1},\n\t${3:Variant2}(${4:String}),\n}', {
+    label: 'enum',
+    detail: 'Rust enum with derives',
+    type: 'snippet',
+  }),
+  snippetCompletion('pub trait ${1:Name} {\n\tfn ${2:method}(&self)${3: -> ()};\n}', {
+    label: 'trait',
+    detail: 'Rust trait definition',
+    type: 'snippet',
+  }),
   snippetCompletion('impl ${1:Name} {\n\tpub fn new(${2:params}) -> Self {\n\t\tSelf {\n\t\t\t${3}\n\t\t}\n\t}\n}', {
     label: 'impl',
     detail: 'Rust impl block',
     type: 'snippet',
   }),
+  snippetCompletion('impl ${1:Trait} for ${2:Type} {\n\t${3:todo!()}\n}', {
+    label: 'impltrait',
+    detail: 'Implement trait for type',
+    type: 'snippet',
+  }),
   snippetCompletion('match ${1:expression} {\n\t${2:pattern} => ${3:result},\n\t_ => ${4:default},\n}', {
     label: 'match',
     detail: 'Match expression',
+    type: 'snippet',
+  }),
+  snippetCompletion('if let ${1:Some(val)} = ${2:expr} {\n\t${3}\n}', {
+    label: 'iflet',
+    detail: 'if let pattern binding',
+    type: 'snippet',
+  }),
+  snippetCompletion('for ${1:item} in ${2:iter} {\n\t${3}\n}', {
+    label: 'for',
+    detail: 'for..in loop',
+    type: 'snippet',
+  }),
+  snippetCompletion('println!("${1:{}}", ${2:val});', {
+    label: 'pln',
+    detail: 'println! macro',
+    type: 'snippet',
+  }),
+  snippetCompletion('#[test]\nfn ${1:it_works}() {\n\t${2:assert_eq!(2 + 2, 4);}\n}', {
+    label: 'test',
+    detail: 'Rust unit test',
+    type: 'snippet',
+  }),
+  snippetCompletion('#[cfg(test)]\nmod tests {\n\tuse super::*;\n\n\t#[test]\n\tfn ${1:it_works}() {\n\t\t${2:assert_eq!(2 + 2, 4);}\n\t}\n}', {
+    label: 'tests',
+    detail: 'Rust test module',
+    type: 'snippet',
+  }),
+  snippetCompletion('#[derive(${1:Debug, Clone})]', {
+    label: 'derive',
+    detail: '#[derive(...)] attribute',
     type: 'snippet',
   }),
 ];

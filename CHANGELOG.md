@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.3.0] - 2026-12-28 — *Release 2.3.0: Rust Language Pack, TOML Highlighting & `.env`/Dotfile Rename Fixes*
+
+### 🦀 Rust Language Pack
+* **Rich Rust Completions & Scoping**: Expanded `src/extensions/builtin/rust/rustAnalyzerPlugin.ts` with core keywords, prelude types/traits, 26 standard macros (`println!`, `eprintln!`, `format!`, `vec!`, `panic!`, `assert_eq!`, `todo!`, `dbg!`, `matches!`, etc.), 41 dot-method completions (`.unwrap()`, `.expect()`, `.map()`, `.and_then()`, `.collect()`, `.iter()`, `.clone()`, `.to_string()`, `.parse()`, `.lock()`, `.await`, etc.), and attribute completions (`#[derive(...)]`, `#[test]`, `#[cfg(test)]`, `#[tokio::main]`, etc.). Scoped Rust and TOML completions strictly to `.rs` / `.toml` files and stopped Laravel/HTML completions from leaking into Rust (`::`, `->`, `Vec<T>`) and other non-web languages.
+* **Rust Hover Docs & Signature Help**: Added `src/extensions/builtin/rust/rustDocs.ts` with signatures and descriptions for core types, traits, macros, and methods, wired into `src/components/editor/codeIntelligence.ts`.
+* **16 Idiomatic Rust Snippets**: Expanded `rustSnippets` in `src/components/editor/snippets.ts` (`main`, `fn`, `pfn`, `afn`, `struct`, `enum`, `trait`, `impl`, `impltrait`, `match`, `iflet`, `for`, `pln`, `test`, `tests`, `derive`).
+* **Symbols, Breadcrumbs & Go to Definition**: Wired `parseRustSymbols()` into `extractDocumentSymbols()` (fixing `#[attribute]` lines being parsed as Markdown `#` headings) and passed active document language through hover, Go to Definition, Type Definition, and Peek Definition.
+* **TOML Syntax Highlighting & `Cargo.toml` Validation**: Added `tomlLanguage` in `src/components/editor/languageSupport.ts` (for `.toml` / `Cargo.lock`) with `#` comment support, and wired `validateCargoToml()` into `src/components/editor/diagnosticsLinter.ts`.
+* **Cargo & `rustc` Build Targets**: Added `Cargo: Run`, `Cargo: Check`, `Cargo: Build`, `Cargo: Build (Release)`, `Cargo: Test`, `Cargo: Clippy (Lint)`, and standalone `rustc: Compile & Run` in `src/stores/buildStore.ts`.
+* **Tests**: Added unit tests in `src/__tests__/rustExtensions.test.ts` covering scoping predicates, macros/methods/attributes, symbol extraction, `tomlLanguage`, and `RUST_DOCS`.
+
+### 🐛 Bug Fixes
+* **`.env` & Dotfile Rename Fixes**: Updated `file:rename` in `electron/main/index.ts` to auto-authorize matching `recentWorkspaces` and permit safe same-directory renames of individually opened files (without approving existing escaping symlinks). Upgraded the Rename modal in `src/components/sidebar/Sidebar.tsx` with `getParentDir()`, inline validation/errors, `Escape` support, folder/file titles, smart base-name/dotfile selection, and `refreshCurrentFolder(newPath)`. Updated `updateMovedPaths()` in `src/stores/editorStore.ts` to refresh open tab `language` on rename.
+
+---
+
 ## [2.2.2] - 2026-12-22 — *Release 2.2.2: Terminal One-Click Copy & Error Selection + Strict Emmet Language Scoping*
 
 ### 🐛 Bug Fixes & Improvements

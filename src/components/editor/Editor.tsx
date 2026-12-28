@@ -307,7 +307,7 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
           createDebugGutterExtension(activeDoc.path || undefined),
           createGitDiffGutterExtension(),
         ] : []),
-        ...(!isLargeFile ? createDiagnosticsLinter(activeDoc.id, activeDoc.path, activeDoc.name) : []),
+        ...(!isLargeFile ? createDiagnosticsLinter(activeDoc.id, activeDoc.path, activeDoc.name, docLanguage) : []),
         drawSelection(),
         dropCursor(),
         EditorState.allowMultipleSelections.of(true),
@@ -337,8 +337,16 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
             createMavenCompletionSource(),
             createCppCompletionSource(),
             createCMakeCompletionSource(),
-            createRustCompletionSource(),
-            createTomlCompletionSource(),
+            createRustCompletionSource(() => {
+              const lang = (activeDoc.language || '').toLowerCase();
+              const name = (activeDoc.name || '').toLowerCase();
+              return lang === 'rust' || lang === 'rs' || name.endsWith('.rs') || lang.endsWith('.rs');
+            }),
+            createTomlCompletionSource(() => {
+              const lang = (activeDoc.language || '').toLowerCase();
+              const name = (activeDoc.name || '').toLowerCase();
+              return lang === 'toml' || name.endsWith('.toml') || lang.endsWith('.toml');
+            }),
             createKotlinCompletionSource(),
             createGradleCompletionSource(),
             createSwiftCompletionSource(),

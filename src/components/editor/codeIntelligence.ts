@@ -4,6 +4,13 @@ import { syntaxTree } from '@codemirror/language';
 import { useEditorStore } from '../../stores/editorStore';
 import { PHP_DOCS } from '../../extensions/builtin/php-intelligence/docs/phpDocs';
 import { LARAVEL_DOCS } from '../../extensions/builtin/laravel-all-in-one/completions/laravelDocs';
+import { RUST_DOCS, parseRustSymbols } from '../../extensions/builtin/rust';
+
+function isRustDoc(language?: string, name?: string): boolean {
+  const l = (language || '').toLowerCase();
+  const n = (name || '').toLowerCase();
+  return l === 'rust' || l === 'rs' || l.endsWith('.rs') || n.endsWith('.rs');
+}
 
 // ============================================================================
 // 1. KNOWLEDGE BASE FOR HOVER DOCUMENTATION & PARAMETER HINTS
@@ -353,6 +360,31 @@ export interface ExtractedSymbol {
 }
 
 export function extractDocumentSymbols(docText: string, language: string): ExtractedSymbol[] {
+  const lowerLang = (language || '').toLowerCase();
+  if (lowerLang === 'rust' || lowerLang === 'rs' || lowerLang.endsWith('.rs')) {
+    const rawLines = docText.split('\n');
+    return parseRustSymbols(docText).map((s) => {
+      const lineText = rawLines[s.lineNumber - 1] || '';
+      const trimmed = lineText.trim();
+      const col = trimmed ? Math.max(1, lineText.indexOf(trimmed) + 1) : 1;
+      const kind: ExtractedSymbol['kind'] =
+        s.kind === 'fn'
+          ? 'function'
+          : s.kind === 'trait'
+          ? 'interface'
+          : s.kind === 'struct' || s.kind === 'enum' || s.kind === 'impl'
+          ? 'class'
+          : 'variable';
+      return {
+        name: s.kind === 'fn' ? `${s.name}()` : s.name,
+        kind,
+        line: s.lineNumber,
+        col,
+        detail: `${s.visibility !== 'private' ? s.visibility + ' ' : ''}${s.kind}`,
+      };
+    });
+  }
+
   const lines = docText.split('\n');
   const symbols: ExtractedSymbol[] = [];
 
@@ -512,17 +544,23 @@ export const hoverDocsExtension = hoverTooltip((view: EditorView, pos: number, s
   const word = text.slice(wordStart, wordEnd);
 
   // Look up documentation
-  let info: DocItem | undefined =
-    JS_TS_DOCS[word] ||
-    (PHP_DOCS as any)[word] ||
-    (LARAVEL_DOCS as any)[word] ||
-    CSS_DOCS[word] ||
-    HTML_TAG_DOCS[word];
+  const activeDocForHover = useEditorStore.getState().getActiveDocument();
+  const inRust = isRustDoc(activeDocForHover?.language, activeDocForHover?.name);
+  let info: DocItem | undefined = inRust
+    ? RUST_DOCS[word]
+    : JS_TS_DOCS[word] ||
+      (PHP_DOCS as any)[word] ||
+      (LARAVEL_DOCS as any)[word] ||
+      CSS_DOCS[word] ||
+      HTML_TAG_DOCS[word];
 
   // If not in standard library, search for local symbol definition in document
   if (!info) {
     const fullText = view.state.doc.toString();
-    const symbols = extractDocumentSymbols(fullText, 'js');
+    const symbols = extractDocumentSymbols(
+      fullText,
+      activeDocForHover?.language || activeDocForHover?.name || 'js'
+    );
     const local = symbols.find((s) => s.name.replace(/\(\)$/, '') === word);
     if (local) {
       info = {
@@ -656,7 +694,11 @@ export const parameterHintsExtension = hoverTooltip((view: EditorView, pos: numb
   if (!funcNameMatch) return null;
 
   const funcName = funcNameMatch[1];
-  const info = JS_TS_DOCS[funcName] || (PHP_DOCS as any)[funcName] || (LARAVEL_DOCS as any)[funcName];
+  const activeDocForSig = useEditorStore.getState().getActiveDocument();
+  const inRustSig = isRustDoc(activeDocForSig?.language, activeDocForSig?.name);
+  const info = inRustSig
+    ? RUST_DOCS[funcName.replace(/!$/, '')]
+    : JS_TS_DOCS[funcName] || (PHP_DOCS as any)[funcName] || (LARAVEL_DOCS as any)[funcName];
   if (!info || !info.parameters || info.parameters.length === 0) return null;
 
   return {
@@ -735,8 +777,9 @@ export function goToDefinition(view: EditorView): boolean {
   const symbol = sym.symbol;
 
   // Search active document for definition
+  const activeDocDef = useEditorStore.getState().getActiveDocument();
   const fullText = view.state.doc.toString();
-  const symbols = extractDocumentSymbols(fullText, 'js');
+  const symbols = extractDocumentSymbols(fullText, activeDocDef?.language || activeDocDef?.name || 'js');
   const target = symbols.find((s) => s.name.replace(/\(\)$/, '') === symbol);
 
   if (target) {
@@ -785,8 +828,9 @@ export function goToTypeDefinition(view: EditorView): boolean {
   if (!sym) return false;
   const symbol = sym.symbol;
 
+  const activeDocType = useEditorStore.getState().getActiveDocument();
   const fullText = view.state.doc.toString();
-  const symbols = extractDocumentSymbols(fullText, 'js');
+  const symbols = extractDocumentSymbols(fullText, activeDocType?.language || activeDocType?.name || 'js');
   const target = symbols.find(
     (s) => (s.kind === 'interface' || s.kind === 'class') && s.name.replace(/\(\)$/, '') === symbol
   );
@@ -815,10 +859,10 @@ export function peekDefinition(view: EditorView): boolean {
   if (!sym) return false;
   const symbol = sym.symbol;
 
-  const fullText = view.state.doc.toString();
-  const symbols = extractDocumentSymbols(fullText, 'js');
-  const target = symbols.find((s) => s.name.replace(/\(\)$/, '') === symbol);
   const activeDoc = useEditorStore.getState().getActiveDocument();
+  const fullText = view.state.doc.toString();
+  const symbols = extractDocumentSymbols(fullText, activeDoc?.language || activeDoc?.name || 'js');
+  const target = symbols.find((s) => s.name.replace(/\(\)$/, '') === symbol);
 
   if (target) {
     const lines = fullText.split('\n');

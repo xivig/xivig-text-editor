@@ -4,11 +4,37 @@ import { syntaxTree } from '@codemirror/language';
 import { Extension } from '@codemirror/state';
 import { useDiagnosticsStore, DiagnosticItem } from '../../stores/diagnosticsStore';
 
-export function createDiagnosticsLinter(docId: string, docPath: string | null, docName: string): Extension[] {
+import { validateCargoToml } from '../../extensions/builtin/rust';
+
+export function createDiagnosticsLinter(
+  docId: string,
+  docPath: string | null,
+  docName: string,
+  docLanguage?: string
+): Extension[] {
   const customLinter = linter((view: EditorView) => {
     const doc = view.state.doc;
     const diagnostics: Diagnostic[] = [];
-    const ext = docName.split('.').pop()?.toLowerCase() || '';
+    const lowerName = (docName || '').toLowerCase();
+    const rawExt = lowerName.includes('.') ? lowerName.split('.').pop() || '' : '';
+    const langLower = (docLanguage || '').toLowerCase();
+    const ext = rawExt || (langLower && langLower !== 'text' && langLower !== 'plaintext' ? langLower : '');
+
+    // 0. Cargo.toml Manifest Validation
+    if (lowerName === 'cargo.toml') {
+      const result = validateCargoToml(doc.toString());
+      if (!result.valid) {
+        for (const msg of result.errors) {
+          diagnostics.push({
+            from: 0,
+            to: Math.min(doc.length, Math.max(1, doc.line(1).to)),
+            severity: 'error',
+            source: 'cargo-toml',
+            message: msg,
+          });
+        }
+      }
+    }
 
     // 1. JSON Parser validation (only serialize full doc for JSON files)
     if (ext === 'json') {

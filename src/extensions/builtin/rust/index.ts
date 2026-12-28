@@ -1,6 +1,7 @@
 import { BuiltinExtensionModule } from '../../api/types';
 
 export * from './types';
+export * from './rustDocs';
 export * from './rustAnalyzerPlugin';
 export * from './evenBetterTomlPlugin';
 export * from './codeLldbPlugin';

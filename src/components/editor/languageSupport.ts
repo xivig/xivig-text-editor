@@ -1540,6 +1540,78 @@ export const batLanguage = StreamLanguage.define<BatParserState>({
 });
 
 // -------------------------------------------------------------
+// TOML Stream Language (Cargo.toml, rustfmt.toml, pyproject.toml, etc.)
+// -------------------------------------------------------------
+export const tomlLanguage = StreamLanguage.define<{ inMultiline: '"""' | "'''" | null }>({
+  name: 'toml',
+  startState: (): { inMultiline: '"""' | "'''" | null } => ({ inMultiline: null }),
+  token(stream: StringStream, state): string | null {
+    if (state.inMultiline) {
+      const endIdx = stream.string.indexOf(state.inMultiline, stream.pos);
+      if (endIdx !== -1) {
+        stream.pos = endIdx + 3;
+        state.inMultiline = null;
+      } else {
+        stream.skipToEnd();
+      }
+      return 'string';
+    }
+    if (stream.eatSpace()) return null;
+    if (stream.peek() === '#') {
+      stream.skipToEnd();
+      return 'lineComment';
+    }
+    if (stream.sol() && stream.match(/^\[\[[^\]]+\]\]|^\[[^\]]+\]/)) {
+      return 'heading';
+    }
+    if (stream.match(/^"""/)) {
+      const endIdx = stream.string.indexOf('"""', stream.pos);
+      if (endIdx !== -1) {
+        stream.pos = endIdx + 3;
+      } else {
+        state.inMultiline = '"""';
+        stream.skipToEnd();
+      }
+      return 'string';
+    }
+    if (stream.match(/^'''/)) {
+      const endIdx = stream.string.indexOf("'''", stream.pos);
+      if (endIdx !== -1) {
+        stream.pos = endIdx + 3;
+      } else {
+        state.inMultiline = "'''";
+        stream.skipToEnd();
+      }
+      return 'string';
+    }
+    if (stream.match(/^"(?:[^"\\]|\\.)*"/) || stream.match(/^'[^']*'/)) {
+      return 'string';
+    }
+    if (stream.match(/^(?:true|false)\b/)) {
+      return 'bool';
+    }
+    if (stream.match(/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?/)) {
+      return 'number';
+    }
+    if (stream.match(/^[+-]?(?:0x[0-9a-fA-F_]+|0o[0-7_]+|0b[01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/)) {
+      return 'number';
+    }
+    if (stream.match(/^[a-zA-Z0-9_-]+(?=\s*[=.])/)) {
+      return 'propertyName';
+    }
+    if (stream.match(/^[=.,{}\[\]]/)) {
+      return 'punctuation';
+    }
+    stream.next();
+    return null;
+  },
+  languageData: {
+    commentTokens: { line: '#' },
+    closeBrackets: { brackets: ['[', '{', '"', "'"] },
+  },
+});
+
+// -------------------------------------------------------------
 // Language Extension Resolver
 // -------------------------------------------------------------
 export function getLanguageExtension(
@@ -1618,6 +1690,9 @@ export function getLanguageExtension(
   if (target.endsWith('.yaml') || target.endsWith('.yml')) {
     return yamlLanguage;
   }
+  if (target.endsWith('.toml') || target.endsWith('cargo.lock')) {
+    return tomlLanguage;
+  }
   if (target.endsWith('.sh') || target.endsWith('.bash') || target.endsWith('.zsh')) {
     return shellLanguage;
   }
@@ -1692,6 +1767,8 @@ export function getLanguageExtension(
     case 'yaml':
     case 'yml':
       return yamlLanguage;
+    case 'toml':
+      return tomlLanguage;
     case 'shell':
     case 'bash':
     case 'sh':
@@ -1794,6 +1871,8 @@ export function detectLanguageName(filenameOrLang?: string, fallbackLangId?: str
     case 'yaml':
     case 'yml':
       return 'YAML';
+    case 'toml':
+      return 'TOML';
     case 'sh':
     case 'bash':
     case 'zsh':

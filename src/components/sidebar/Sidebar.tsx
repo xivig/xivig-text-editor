@@ -167,6 +167,7 @@ export const Sidebar: React.FC = () => {
   } | null>(null);
   const [renameTarget, setRenameTarget] = useState<ContextMenuTarget | null>(null);
   const [renameInput, setRenameInput] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
   const [duplicateTarget, setDuplicateTarget] = useState<ContextMenuTarget | null>(null);
   const [duplicateBaseInput, setDuplicateBaseInput] = useState('');
   const [duplicateExt, setDuplicateExt] = useState('');
@@ -322,17 +323,35 @@ export const Sidebar: React.FC = () => {
 
   const handleRenameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!renameTarget || !renameInput.trim() || !window.xivig?.renameFileOrFolder) return;
-    const parentDir = renameTarget.path.replace(/[/\\][^/\\]+$/, '');
-    const newPath = `${parentDir}/${renameInput.trim()}`;
+    if (!renameTarget || !window.xivig?.renameFileOrFolder) return;
+
+    const trimmed = renameInput.trim();
+    if (!trimmed) {
+      setRenameError('Please enter a name.');
+      return;
+    }
+    if (trimmed === '.' || trimmed === '..' || /[/\\]/.test(trimmed)) {
+      setRenameError('Enter a valid name without path separators.');
+      return;
+    }
+    if (trimmed === renameTarget.name) {
+      setRenameTarget(null);
+      setRenameInput('');
+      setRenameError(null);
+      return;
+    }
+
+    const parentDir = getParentDir(renameTarget.path);
+    const newPath = `${parentDir}/${trimmed}`;
     const res = await window.xivig.renameFileOrFolder(renameTarget.path, newPath);
     if (res.success) {
       useEditorStore.getState().updateMovedPaths(renameTarget.path, newPath, Boolean(renameTarget.isDirectory));
       setRenameTarget(null);
       setRenameInput('');
-      await refreshCurrentFolder();
+      setRenameError(null);
+      await refreshCurrentFolder(newPath);
     } else {
-      alert(`Rename failed: ${res.error}`);
+      setRenameError(res.error || 'Rename failed.');
     }
   };
 
@@ -877,6 +896,7 @@ export const Sidebar: React.FC = () => {
         isDirectory: currentItem.isDirectory,
       });
       setRenameInput(currentItem.name);
+      setRenameError(null);
     } else if (e.key === 'Delete' && currentItem) {
       e.preventDefault();
       const confirmed = confirm(`Are you sure you want to delete "${currentItem.name}"?`);
@@ -1685,6 +1705,7 @@ export const Sidebar: React.FC = () => {
           onRename={(target) => {
             setRenameTarget(target);
             setRenameInput(target.name);
+            setRenameError(null);
           }}
           onDuplicate={(target) => {
             const { baseName, ext } = splitFileNameForDuplicate(target.name);
@@ -1718,11 +1739,20 @@ export const Sidebar: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
           }}
-          onClick={() => setRenameTarget(null)}
+          onClick={() => {
+            setRenameTarget(null);
+            setRenameError(null);
+          }}
         >
           <form
             onSubmit={handleRenameSubmit}
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setRenameTarget(null);
+                setRenameError(null);
+              }
+            }}
             style={{
               backgroundColor: '#202228',
               border: '1px solid #363945',
@@ -1733,8 +1763,17 @@ export const Sidebar: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: '#fff' }}>Rename File</span>
-              <button type="button" onClick={() => setRenameTarget(null)} style={{ color: '#888' }}>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: '#fff' }}>
+                {renameTarget.isDirectory ? 'Rename Folder' : 'Rename File'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setRenameTarget(null);
+                  setRenameError(null);
+                }}
+                style={{ color: '#888' }}
+              >
                 <X size={14} />
               </button>
             </div>
@@ -1742,23 +1781,43 @@ export const Sidebar: React.FC = () => {
               autoFocus
               type="text"
               value={renameInput}
-              onChange={(e) => setRenameInput(e.target.value)}
+              onFocus={(e) => {
+                // Select base name for normal files, or full name for dotfiles (e.g. .env) and folders
+                if (renameTarget.isDirectory) {
+                  e.target.select();
+                } else {
+                  const { baseName } = splitFileNameForDuplicate(renameTarget.name);
+                  e.target.setSelectionRange(0, baseName.length);
+                }
+              }}
+              onChange={(e) => {
+                setRenameInput(e.target.value);
+                if (renameError) setRenameError(null);
+              }}
               style={{
                 width: '100%',
                 backgroundColor: '#17191f',
-                border: '1px solid #3c404d',
+                border: renameError ? '1px solid #ef6464' : '1px solid #3c404d',
                 borderRadius: '4px',
                 padding: '6px 10px',
                 color: '#fff',
                 fontSize: '12px',
-                marginBottom: '12px',
+                marginBottom: renameError ? '6px' : '12px',
                 outline: 'none',
               }}
             />
+            {renameError && (
+              <div style={{ fontSize: '11px', color: '#ef6464', marginBottom: '10px' }}>
+                {renameError}
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
               <button
                 type="button"
-                onClick={() => setRenameTarget(null)}
+                onClick={() => {
+                  setRenameTarget(null);
+                  setRenameError(null);
+                }}
                 style={{
                   padding: '5px 12px',
                   borderRadius: '4px',
