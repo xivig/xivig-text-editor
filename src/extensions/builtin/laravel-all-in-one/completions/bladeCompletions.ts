@@ -130,7 +130,9 @@ export const ADDITIONAL_BLADE_COMPLETIONS: Completion[] = [
   }),
 ];
 
+const seenLabels = new Set(bladeSnippets.map((s) => s.label));
+
 export const ALL_BLADE_DIRECTIVES: Completion[] = [
   ...bladeSnippets,
-  ...ADDITIONAL_BLADE_COMPLETIONS,
+  ...ADDITIONAL_BLADE_COMPLETIONS.filter((c) => !seenLabels.has(c.label)),
 ];

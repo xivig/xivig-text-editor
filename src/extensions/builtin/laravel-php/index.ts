@@ -15,6 +15,7 @@ import { DEFAULT_COMPOSER_SETTINGS } from './composerPlugin';
 
 export * from './types';
 export * from './phpIntelephensePlugin';
+export * from './phpTypeHints';
 export * from './laravelExtensionPackPlugin';
 export * from './laravelBladeSnippetsPlugin';
 export * from './laravelArtisanPlugin';

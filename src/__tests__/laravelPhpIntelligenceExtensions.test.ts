@@ -99,6 +99,19 @@ describe('Laravel All in One & PHP Intelligence Extensions', () => {
       expect(labels).toContain('@auth');
       expect(labels).toContain('@guest');
       expect(labels).toContain('@dd');
+      expect(labels).toContain('@switch');
+      expect(labels).toContain('@class');
+      expect(labels).toContain('@checked');
+      expect(labels).toContain('@selected');
+      expect(labels).toContain('@includeIf');
+      expect(labels).toContain('@pushOnce');
+      expect(labels).toContain('@fragment');
+      expect(labels).toContain('@entangle');
+      expect(labels).toContain('x-slot');
+      expect(labels).toContain('b-layout');
+      expect(labels).toContain('b-form');
+      expect(labels).toContain('b-input');
+      expect(labels).toContain('b-table');
     });
 
     it('contains full Laravel backend routing, Eloquent, and migration snippets', () => {

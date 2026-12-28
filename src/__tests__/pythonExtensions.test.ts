@@ -14,7 +14,10 @@ import {
   formatPythonCode,
   sortPythonImports,
   lintPythonCode,
+  inferPythonTypeHints,
+  createPythonTypeHintsExtension,
 } from '../extensions/builtin/python';
+import { pythonSnippets, getCustomSnippetSource } from '../components/editor/snippets';
 import { EditorState } from '@codemirror/state';
 import { CompletionContext } from '@codemirror/autocomplete';
 
@@ -247,6 +250,129 @@ print(sys.version)
       const mathDiag = diags.find((d) => d.code === 'F401');
       expect(mathDiag).toBeDefined();
       expect(mathDiag?.message).toContain("'math' imported but unused");
+    });
+  });
+
+  describe('Python Inlay Type Hints', () => {
+    it('infers primitives, strings, bytes, containers, comprehensions, and tuples', () => {
+      const code = [
+        'count = 42',
+        'price = 9.99',
+        'imag = 3j',
+        'flag = True',
+        'empty = None',
+        'name = f"hi {count}"',
+        'raw = b"abc"',
+        'nums = [1, 2, 3]',
+        'mapping = {"a": 1, "b": 2}',
+        'unique = {10, 20}',
+        'pair = (1, "x")',
+        'squares = [n * n for n in nums]',
+      ].join('\n');
+
+      const hints = inferPythonTypeHints(code);
+      const byName = Object.fromEntries(hints.map((h) => [h.name, h.type]));
+
+      expect(byName).toEqual({
+        count: 'int',
+        price: 'float',
+        imag: 'complex',
+        flag: 'bool',
+        empty: 'None',
+        name: 'str',
+        raw: 'bytes',
+        nums: 'list[int]',
+        mapping: 'dict[str, int]',
+        unique: 'set[int]',
+        pair: 'tuple[int, str]',
+        squares: 'list',
+      });
+    });
+
+    it('infers builtins, stdlib/data modules, method chains, async returns, loops, and with-blocks', () => {
+      const code = [
+        'class User:',
+        '    pass',
+        'def load_user(user_id: int) -> User:',
+        '    return User()',
+        'async def fetch_count() -> int:',
+        '    return 5',
+        'raw = "hello world"',
+        'words = raw.split()',
+        'length = len(words)',
+        'starts = raw.startswith("h")',
+        'data = json.loads("{}")',
+        'df = pd.read_csv("data.csv")',
+        'arr = np.zeros((3, 3))',
+        'resp = requests.get("https://example.com")',
+        'body = resp.json()',
+        'user = load_user(1)',
+        'total = await fetch_count()',
+        'copy_count = total',
+        'annotated: float = 1.0',
+        '_ = 99',
+        'for word in words:',
+        '    print(word)',
+        'for idx in range(5):',
+        '    print(idx)',
+        'with open("notes.txt", "r") as handle:',
+        '    text = handle.read()',
+        '# commented = 123',
+      ].join('\n');
+
+      const hints = inferPythonTypeHints(code);
+      const byName = Object.fromEntries(hints.map((h) => [h.name, h.type]));
+
+      expect(byName.raw).toBe('str');
+      expect(byName.words).toBe('list[str]');
+      expect(byName.length).toBe('int');
+      expect(byName.starts).toBe('bool');
+      expect(byName.data).toBe('dict|list|Any');
+      expect(byName.df).toBe('DataFrame');
+      expect(byName.arr).toBe('ndarray');
+      expect(byName.resp).toBe('Response');
+      expect(byName.body).toBe('dict|list|Any');
+      expect(byName.user).toBe('User');
+      expect(byName.total).toBe('int');
+      expect(byName.copy_count).toBe('int');
+      expect(byName.word).toBe('str');
+      expect(byName.idx).toBe('int');
+      expect(byName.handle).toBe('TextIO');
+      expect(byName.text).toBe('str');
+      expect(byName.annotated).toBeUndefined();
+      expect(byName._).toBeUndefined();
+      expect(byName.commented).toBeUndefined();
+
+      expect(() =>
+        EditorState.create({
+          doc: code,
+          extensions: [createPythonTypeHintsExtension(() => true)],
+        })
+      ).not.toThrow();
+    });
+
+    it('provides expanded Python snippets for .py and .pyi files', () => {
+      const labels = pythonSnippets.map((s) => s.label);
+      expect(labels).toContain('deft');
+      expect(labels).toContain('adef');
+      expect(labels).toContain('dclass');
+      expect(labels).toContain('enum');
+      expect(labels).toContain('td');
+      expect(labels).toContain('proto');
+      expect(labels).toContain('abc');
+      expect(labels).toContain('match');
+      expect(labels).toContain('lcomp');
+      expect(labels).toContain('dcomp');
+      expect(labels).toContain('withopen');
+      expect(labels).toContain('test');
+      expect(labels).toContain('fixture');
+      expect(labels).toContain('param');
+      expect(labels).toContain('argp');
+
+      const source = getCustomSnippetSource('stubs.pyi');
+      const state = EditorState.create({ doc: 'dcl' });
+      const res = source(new CompletionContext(state, 3, false));
+      expect(res?.options.some((o) => o.label === 'dclass')).toBe(true);
     });
   });
 });

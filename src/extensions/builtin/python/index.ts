@@ -3,6 +3,7 @@ import { BuiltinExtensionModule } from '../../api/types';
 export * from './types';
 export * from './pythonCorePlugin';
 export * from './pylancePlugin';
+export * from './pythonTypeHints';
 export * from './jupyterPlugin';
 export * from './blackFormatterPlugin';
 export * from './isortPlugin';

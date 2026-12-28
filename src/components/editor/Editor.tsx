@@ -70,6 +70,7 @@ import {
 import {
   createBladeDirectivesCompletionSource,
   createLaravelExtraCompletionSource,
+  createPhpTypeHintsExtension,
 } from '../../extensions/builtin/laravel-php';
 import {
   createMySqlCompletionSource,
@@ -86,6 +87,7 @@ import {
 } from '../../extensions/builtin/devops';
 import {
   createPythonCompletionSource,
+  createPythonTypeHintsExtension,
 } from '../../extensions/builtin/python';
 import {
   createJavaCompletionSource,
@@ -511,6 +513,37 @@ export const Editor: React.FC<EditorProps> = ({ pane = 'primary' }) => {
             const l = (m?.language || '').toLowerCase();
             const n = (m?.name || '').toLowerCase();
             return m?.docLanguage === 'rust' || l === 'rust' || l === 'rs' || n.endsWith('.rs') || l.endsWith('.rs');
+          }),
+          createPythonTypeHintsExtension(() => {
+            const m = docMetaRef.current;
+            const l = (m?.language || '').toLowerCase();
+            const n = (m?.name || '').toLowerCase();
+            return (
+              m?.docLanguage === 'python' ||
+              l === 'python' ||
+              l === 'py' ||
+              /\.(py|pyi)$/i.test(n) ||
+              /\.(py|pyi)$/i.test(l)
+            );
+          }),
+          createPhpTypeHintsExtension(() => {
+            const m = docMetaRef.current;
+            const l = (m?.language || '').toLowerCase();
+            const n = (m?.name || '').toLowerCase();
+            const isBlade =
+              m?.docLanguage === 'blade' ||
+              l === 'blade' ||
+              n.endsWith('.blade.php') ||
+              l.endsWith('.blade.php') ||
+              n.endsWith('.blade');
+            const isPhp =
+              isBlade ||
+              m?.docLanguage === 'php' ||
+              l === 'php' ||
+              /\.(php|phtml)$/i.test(n) ||
+              /\.(php|phtml)$/i.test(l) ||
+              Boolean(m?.docHasPhp);
+            return { enabled: isPhp, isBlade };
           }),
           createLspCodeLensExtension(doc.path || '', localNormLang),
           createLspSemanticTokensExtension(doc.path || '', localNormLang),

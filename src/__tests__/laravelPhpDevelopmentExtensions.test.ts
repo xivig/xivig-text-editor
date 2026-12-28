@@ -7,6 +7,10 @@ import {
   extractPhpSymbols,
   phpIntelephenseExtensionModule,
 
+  // PHP & Laravel Blade Type Hints
+  inferPhpTypeHints,
+  createPhpTypeHintsExtension,
+
   // Laravel Extension Pack
   getLaravelPackMeta,
   laravelExtensionPackModule,
@@ -130,8 +134,26 @@ class StripeService implements PaymentInterface {
     it('returns snippets for Blade and PHP files via module getSnippets', () => {
       const snippets = laravelBladeSnippetsExtensionModule.getSnippets?.('blade');
       expect(snippets).toBeDefined();
-      expect(snippets?.length).toBeGreaterThanOrEqual(10);
+      expect(snippets?.length).toBeGreaterThanOrEqual(40);
       expect(snippets?.some((s) => s.label === '@error')).toBe(true);
+      expect(snippets?.some((s) => s.label === '@foreach')).toBe(true);
+      expect(snippets?.some((s) => s.label === '@forelse')).toBe(true);
+      expect(snippets?.some((s) => s.label === '@switch')).toBe(true);
+      expect(snippets?.some((s) => s.label === '@props')).toBe(true);
+      expect(snippets?.some((s) => s.label === '@class')).toBe(true);
+      expect(snippets?.some((s) => s.label === 'b-form')).toBe(true);
+      expect(snippets?.some((s) => s.label === 'b-table')).toBe(true);
+    });
+
+    it('autocompletes Blade scaffold triggers like b-form', () => {
+      const source = createBladeDirectivesCompletionSource();
+      const doc = 'b-for';
+      const state = EditorState.create({ doc });
+      const ctx = new CompletionContext(state, doc.length, false);
+      const res = source(ctx);
+
+      expect(res).not.toBeNull();
+      expect(res?.options.some((o) => o.label === 'b-form')).toBe(true);
     });
 
     it('manifests with proper metadata', () => {
@@ -318,6 +340,146 @@ class UserController extends Controller {}
 
     it('manifests with proper metadata', () => {
       expect(composerExtensionModule.manifest.id).toBe('xivig.composer');
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // 10. PHP & Laravel Blade Inlay Type Hints
+  // --------------------------------------------------------------------------
+  describe('PHP & Laravel Blade Inlay Type Hints', () => {
+    it('infers PHP literals, casts, constructors, built-ins, and function returns', () => {
+      const code = [
+        '<?php',
+        'function getLabel(): string { return "ok"; }',
+        '$count = 42;',
+        '$price = 9.99;',
+        '$active = true;',
+        '$empty = null;',
+        '$name = "XivCode";',
+        '$items = [1, 2, 3];',
+        '$intVal = (int) $name;',
+        '$dt = new DateTime();',
+        '$len = strlen($name);',
+        '$parts = explode(",", $name);',
+        '$decoded = json_decode($name, true);',
+        '$obj = json_decode($name);',
+        '$label = getLabel();',
+        '$copy = $count;',
+        '$this->prop = 123;',
+        '// $commented = 99;',
+      ].join('\n');
+
+      const hints = inferPhpTypeHints(code);
+      const byName = Object.fromEntries(hints.map((h) => [h.name, h.type]));
+
+      expect(byName.$count).toBe('int');
+      expect(byName.$price).toBe('float');
+      expect(byName.$active).toBe('bool');
+      expect(byName.$empty).toBe('null');
+      expect(byName.$name).toBe('string');
+      expect(byName.$items).toBe('array');
+      expect(byName.$intVal).toBe('int');
+      expect(byName.$dt).toBe('DateTime');
+      expect(byName.$len).toBe('int');
+      expect(byName.$parts).toBe('array');
+      expect(byName.$decoded).toBe('array');
+      expect(byName.$obj).toBe('object|array|null');
+      expect(byName.$label).toBe('string');
+      expect(byName.$copy).toBe('int');
+      expect(byName.$commented).toBeUndefined();
+      expect(hints.some((h) => h.name === '$this')).toBe(false);
+    });
+
+    it('infers Laravel helpers, Eloquent chains, facades, and foreach item types', () => {
+      const code = [
+        '<?php',
+        '$page = view("users.index");',
+        '$url = route("users.show");',
+        '$now = now();',
+        '$dateStr = $now->toDateString();',
+        '$users = User::all();',
+        '$query = User::where("active", true);',
+        '$filtered = $query->orderBy("name")->get();',
+        '$first = $query->first();',
+        '$must = User::findOrFail(1);',
+        '$pager = User::paginate(15);',
+        '$total = $users->count();',
+        '$res = response()->json(["ok" => true]);',
+        '$http = Http::get("https://example.com");',
+        '$payload = $http->json();',
+        '$slug = Str::slug("Hello World");',
+        'foreach ($users as $user) {',
+        '    echo $user->name;',
+        '}',
+        'foreach ($pager as $id => $row) {',
+        '    echo $row->id;',
+        '}',
+      ].join('\n');
+
+      const hints = inferPhpTypeHints(code);
+      const byName = Object.fromEntries(hints.map((h) => [h.name, h.type]));
+
+      expect(byName.$page).toBe('View');
+      expect(byName.$url).toBe('string');
+      expect(byName.$now).toBe('Carbon');
+      expect(byName.$dateStr).toBe('string');
+      expect(byName.$users).toBe('Collection<User>');
+      expect(byName.$query).toBe('Builder<User>');
+      expect(byName.$filtered).toBe('Collection<User>');
+      expect(byName.$first).toBe('?User');
+      expect(byName.$must).toBe('User');
+      expect(byName.$pager).toBe('LengthAwarePaginator<User>');
+      expect(byName.$total).toBe('int');
+      expect(byName.$res).toBe('JsonResponse');
+      expect(byName.$http).toBe('Response');
+      expect(byName.$payload).toBe('array');
+      expect(byName.$slug).toBe('string');
+      expect(byName.$user).toBe('User');
+      expect(byName.$row).toBe('User');
+    });
+
+    it('infers Laravel Blade @props, @inject, @php, @foreach, @forelse and ignores HTML/comments', () => {
+      const blade = [
+        '{{-- $ignored = 123 --}}',
+        '<div data-x="$alsoIgnored = 456">',
+        "@props(['title' => 'Dashboard', 'active' => false, 'limit' => 10])",
+        "@inject('billing', 'App\\Services\\BillingService')",
+        '@php($items = collect([1, 2]))',
+        '@php',
+        '    $users = User::all();',
+        '    $count = $users->count();',
+        '@endphp',
+        '@foreach ($users as $user)',
+        '    <p>{{ $user->name }}</p>',
+        '@endforeach',
+        '@forelse ($users as $member)',
+        '    <span>{{ $member->email }}</span>',
+        '@empty',
+        '    <span>None</span>',
+        '@endforelse',
+      ].join('\n');
+
+      const hints = inferPhpTypeHints(blade, { isBlade: true });
+      const byName = Object.fromEntries(hints.map((h) => [h.name, h.type]));
+
+      expect(byName.$title).toBe('string');
+      expect(byName.$active).toBe('bool');
+      expect(byName.$limit).toBe('int');
+      expect(byName.$billing).toBe('BillingService');
+      expect(byName.$items).toBe('Collection');
+      expect(byName.$users).toBe('Collection<User>');
+      expect(byName.$count).toBe('int');
+      expect(byName.$user).toBe('User');
+      expect(byName.$member).toBe('User');
+      expect(byName.$ignored).toBeUndefined();
+      expect(byName.$alsoIgnored).toBeUndefined();
+
+      expect(() =>
+        EditorState.create({
+          doc: blade,
+          extensions: [createPhpTypeHintsExtension(() => ({ enabled: true, isBlade: true }))],
+        })
+      ).not.toThrow();
     });
   });
 });

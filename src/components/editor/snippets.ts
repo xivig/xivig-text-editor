@@ -129,24 +129,218 @@ export const cssSnippets: Completion[] = [
 ];
 
 export const pythonSnippets: Completion[] = [
+  // Functions & Async
   snippetCompletion('def ${1:func_name}(${2:params}):\n\t"""${3:Docstring}"""\n\t${4:pass}', {
     label: 'def',
     detail: 'Function definition',
     type: 'snippet',
   }),
+  snippetCompletion('def ${1:func_name}(${2:arg}: ${3:str}) -> ${4:None}:\n\t"""${5:Docstring}"""\n\t${6:pass}', {
+    label: 'deft',
+    detail: 'Typed function with return hint',
+    type: 'snippet',
+  }),
+  snippetCompletion('async def ${1:func_name}(${2:params}) -> ${3:None}:\n\t"""${4:Async docstring}"""\n\t${5:pass}', {
+    label: 'adef',
+    detail: 'Async function definition',
+    type: 'snippet',
+  }),
+  snippetCompletion('lambda ${1:x}: ${2:x}', {
+    label: 'lam',
+    detail: 'Lambda expression',
+    type: 'snippet',
+  }),
+  snippetCompletion('@property\ndef ${1:name}(self) -> ${2:Any}:\n\treturn self._${1:name}\n\n@${1:name}.setter\ndef ${1:name}(self, value: ${2:Any}) -> None:\n\tself._${1:name} = value', {
+    label: 'prop',
+    detail: '@property getter & setter',
+    type: 'snippet',
+  }),
+  snippetCompletion('@classmethod\ndef ${1:from_dict}(cls, ${2:data}: dict) -> "${3:Self}":\n\t${4:pass}', {
+    label: 'csm',
+    detail: '@classmethod definition',
+    type: 'snippet',
+  }),
+  snippetCompletion('@staticmethod\ndef ${1:helper}(${2:params}) -> ${3:None}:\n\t${4:pass}', {
+    label: 'stm',
+    detail: '@staticmethod definition',
+    type: 'snippet',
+  }),
+
+  // Classes & Typing
   snippetCompletion('class ${1:ClassName}:\n\tdef __init__(self, ${2:params}):\n\t\tself.${3:param} = ${3:param}\n', {
     label: 'class',
     detail: 'Class definition',
     type: 'snippet',
   }),
+  snippetCompletion('from dataclasses import dataclass\n\n@dataclass\nclass ${1:Model}:\n\t${2:name}: ${3:str}\n\t${4:id}: ${5:int} = ${6:0}\n', {
+    label: 'dclass',
+    detail: '@dataclass definition',
+    type: 'snippet',
+  }),
+  snippetCompletion('from enum import Enum\n\nclass ${1:Status}(Enum):\n\t${2:PENDING} = "${3:pending}"\n\t${4:ACTIVE} = "${5:active}"\n', {
+    label: 'enum',
+    detail: 'Enum class definition',
+    type: 'snippet',
+  }),
+  snippetCompletion('from typing import TypedDict\n\nclass ${1:Payload}(TypedDict):\n\t${2:id}: ${3:int}\n\t${4:name}: ${5:str}\n', {
+    label: 'td',
+    detail: 'TypedDict schema',
+    type: 'snippet',
+  }),
+  snippetCompletion('from typing import Protocol\n\nclass ${1:SupportsClose}(Protocol):\n\tdef ${2:close}(self) -> ${3:None}: ...\n', {
+    label: 'proto',
+    detail: 'typing.Protocol interface',
+    type: 'snippet',
+  }),
+  snippetCompletion('from abc import ABC, abstractmethod\n\nclass ${1:Base}(ABC):\n\t@abstractmethod\n\tdef ${2:run}(self) -> ${3:None}:\n\t\t...\n', {
+    label: 'abc',
+    detail: 'Abstract Base Class (ABC)',
+    type: 'snippet',
+  }),
+  snippetCompletion('def __init__(self, ${1:params}) -> None:\n\t${2:pass}', {
+    label: 'init',
+    detail: '__init__ constructor',
+    type: 'snippet',
+  }),
+  snippetCompletion('def __repr__(self) -> str:\n\treturn f"${1:ClassName}({self.${2:field}!r})"', {
+    label: 'repr',
+    detail: '__repr__ method',
+    type: 'snippet',
+  }),
+
+  // Control Flow & Loops
   snippetCompletion("if __name__ == '__main__':\n\t${1:main()}", {
     label: 'main',
     detail: "if __name__ == '__main__'",
     type: 'snippet',
   }),
+  snippetCompletion('if ${1:condition}:\n\t${2:pass}', {
+    label: 'if',
+    detail: 'if statement',
+    type: 'snippet',
+  }),
+  snippetCompletion('if ${1:condition}:\n\t${2:pass}\nelse:\n\t${3:pass}', {
+    label: 'ife',
+    detail: 'if / else statement',
+    type: 'snippet',
+  }),
+  snippetCompletion('if ${1:condition}:\n\t${2:pass}\nelif ${3:other}:\n\t${4:pass}\nelse:\n\t${5:pass}', {
+    label: 'ifelif',
+    detail: 'if / elif / else statement',
+    type: 'snippet',
+  }),
+  snippetCompletion('for ${1:item} in ${2:iterable}:\n\t${3:pass}', {
+    label: 'for',
+    detail: 'for..in loop',
+    type: 'snippet',
+  }),
+  snippetCompletion('for ${1:i} in range(${2:n}):\n\t${3:pass}', {
+    label: 'forr',
+    detail: 'for..in range() loop',
+    type: 'snippet',
+  }),
+  snippetCompletion('for ${1:idx}, ${2:item} in enumerate(${3:iterable}):\n\t${4:pass}', {
+    label: 'fore',
+    detail: 'for..in enumerate() loop',
+    type: 'snippet',
+  }),
+  snippetCompletion('while ${1:condition}:\n\t${2:pass}', {
+    label: 'while',
+    detail: 'while loop',
+    type: 'snippet',
+  }),
+  snippetCompletion('match ${1:subject}:\n\tcase ${2:pattern}:\n\t\t${3:pass}\n\tcase _:\n\t\t${4:pass}', {
+    label: 'match',
+    detail: 'match / case statement (3.10+)',
+    type: 'snippet',
+  }),
+  snippetCompletion('[${1:expr} for ${2:item} in ${3:iterable}]', {
+    label: 'lcomp',
+    detail: 'List comprehension',
+    type: 'snippet',
+  }),
+  snippetCompletion('{${1:k}: ${2:v} for ${1:k}, ${2:v} in ${3:mapping}.items()}', {
+    label: 'dcomp',
+    detail: 'Dict comprehension',
+    type: 'snippet',
+  }),
+  snippetCompletion('{${1:expr} for ${2:item} in ${3:iterable}}', {
+    label: 'scomp',
+    detail: 'Set comprehension',
+    type: 'snippet',
+  }),
+
+  // Error Handling, Context Managers & I/O
   snippetCompletion('try:\n\t${1:pass}\nexcept ${2:Exception} as ${3:e}:\n\t${4:raise e}', {
     label: 'try',
     detail: 'Try-except block',
+    type: 'snippet',
+  }),
+  snippetCompletion('try:\n\t${1:pass}\nexcept ${2:Exception} as ${3:e}:\n\t${4:print(e)}\nfinally:\n\t${5:pass}', {
+    label: 'tryf',
+    detail: 'Try-except-finally block',
+    type: 'snippet',
+  }),
+  snippetCompletion('with ${1:context} as ${2:var}:\n\t${3:pass}', {
+    label: 'with',
+    detail: 'with context manager',
+    type: 'snippet',
+  }),
+  snippetCompletion('with open("${1:path}", "${2:r}", encoding="utf-8") as ${3:f}:\n\t${4:content = f.read()}', {
+    label: 'withopen',
+    detail: 'with open() file block',
+    type: 'snippet',
+  }),
+  snippetCompletion('with open("${1:data.json}", "r", encoding="utf-8") as ${2:f}:\n\t${3:data} = json.load(${2:f})', {
+    label: 'jsonload',
+    detail: 'Read JSON file',
+    type: 'snippet',
+  }),
+  snippetCompletion('with open("${1:data.json}", "w", encoding="utf-8") as ${2:f}:\n\tjson.dump(${3:data}, ${2:f}, indent=2)', {
+    label: 'jsondump',
+    detail: 'Write JSON file',
+    type: 'snippet',
+  }),
+
+  // Testing, Logging, CLI & Helpers
+  snippetCompletion('def test_${1:behavior}():\n\t${2:assert True}', {
+    label: 'test',
+    detail: 'pytest test function',
+    type: 'snippet',
+  }),
+  snippetCompletion('import pytest\n\n@pytest.fixture\ndef ${1:sample}():\n\t${2:return {}}', {
+    label: 'fixture',
+    detail: 'pytest fixture',
+    type: 'snippet',
+  }),
+  snippetCompletion('@pytest.mark.parametrize("${1:value},${2:expected}", [\n\t(${3:1}, ${4:2}),\n])\ndef test_${5:case}(${1:value}, ${2:expected}):\n\tassert ${6:value} == ${2:expected}', {
+    label: 'param',
+    detail: 'pytest parametrize test',
+    type: 'snippet',
+  }),
+  snippetCompletion('import logging\n\nlogger = logging.getLogger(__name__)', {
+    label: 'log',
+    detail: 'Module logger setup',
+    type: 'snippet',
+  }),
+  snippetCompletion('import argparse\n\nparser = argparse.ArgumentParser(description="${1:CLI}")\nparser.add_argument("${2:--flag}", ${3:action="store_true"})\nargs = parser.parse_args()', {
+    label: 'argp',
+    detail: 'argparse CLI boilerplate',
+    type: 'snippet',
+  }),
+  snippetCompletion('print(f"${1:value}={${1:value}}")', {
+    label: 'pr',
+    detail: 'f-string debug print',
+    type: 'snippet',
+  }),
+  snippetCompletion('import ${1:module}', {
+    label: 'imp',
+    detail: 'import module',
+    type: 'snippet',
+  }),
+  snippetCompletion('from ${1:module} import ${2:symbol}', {
+    label: 'from',
+    detail: 'from module import symbol',
     type: 'snippet',
   }),
 ];
@@ -315,7 +509,7 @@ export function getCustomSnippetSource(languageName: string) {
       options = htmlSnippets;
     } else if (lang.includes('css') || lang.endsWith('.css')) {
       options = cssSnippets;
-    } else if (lang.includes('python') || lang.endsWith('.py')) {
+    } else if (lang.includes('python') || lang.endsWith('.py') || lang.endsWith('.pyi')) {
       options = pythonSnippets;
     } else if (lang.includes('rust') || lang.endsWith('.rs')) {
       options = rustSnippets;

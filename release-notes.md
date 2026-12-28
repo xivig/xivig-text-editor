@@ -2,7 +2,19 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.4.0**!
+We are thrilled to announce **XivCode v2.5.0**!
+
+## 🚀 What's New in v2.5.0
+
+### 🐘 Built-in PHP & Laravel Blade Inlay Type Hints + Snippets
+- **Works Out of the Box**: Inline `: Type` hints after un-annotated PHP variables, `foreach` / `@foreach` / `@forelse` loops, Blade `@props`, `@inject`, `@php(...)`, and `@php ... @endphp` blocks — covering primitives, casts, constructors, built-ins, local function/method return types, Laravel helpers, facades, and Eloquent chains (`Collection<User>`, `Builder<User>`, `?User`, `LengthAwarePaginator<User>`, `JsonResponse`). Automatically yields to live `intelephense` LSP hints when running and ignores HTML/CSS/JS/Blade comments.
+- **50+ Laravel Blade Snippets & Scaffolds**: Expanded directives for Laravel 10/11/12 & Livewire 3 (`@switch`, `@class`, `@style`, `@checked`, `@selected`, `@disabled`, `@readonly`, `@required`, `@includeIf`/`When`/`Unless`/`First`, `@each`, `@fragment`, `@pushOnce`, `@pushIf`, `@prepend`, `@once`, `@verbatim`, `@session`, `@context`, `@use`, `@inject`, `@json`, `@js`, `@aware`, `@entangle`, `@persist`, `@teleport`, `x-slot`, `wire-*`) plus ready-to-use scaffolds (`b-layout`, `b-page`, `b-form`, `b-form-put`, `b-input`, `b-card`, `b-alert`, `b-table`) with live tabstops.
+
+### 🐍 Built-in Python Inlay Type Hints + Snippets
+- **Works Out of the Box**: Inline `: Type` hints after un-annotated assignments, `for` loops, and `with ... as var:` blocks in `.py` / `.pyi` files — covering primitives, containers (`list[T]`, `dict[K, V]`, `set[T]`, `tuple[...]`), comprehensions, built-ins, `json`/`re`/`os`/`datetime`/`math`/`pandas`/`numpy`/`requests`/`httpx`, method chains, `async`/`await` returns, and variable propagation. Automatically yields to live `pyright`/`pylance` LSP hints when running.
+- **40+ Python Snippets**: Added typed/async functions, `@dataclass`, `Enum`, `TypedDict`, `Protocol`, `ABC`, `match`/`case`, list/dict/set comprehensions, `with open()`, JSON load/dump, `pytest` fixtures/parametrize, logging, and `argparse` CLI templates.
+
+---
 
 ## 🚀 What's New in v2.4.0
 
