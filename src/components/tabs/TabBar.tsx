@@ -1,5 +1,4 @@
 import React from 'react';
-import { useShallow } from 'zustand/react/shallow';
 import { X, Plus, Circle, Columns, Rows, Square, Eye, BookOpen, Play, Pin, Lock } from 'lucide-react';
 import { useEditorStore, SplitLayout } from '../../stores/editorStore';
 import { useBuildStore } from '../../stores/buildStore';
@@ -14,10 +13,19 @@ interface TabBarProps {
 }
 
 export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
-  // Select only tab metadata so cursor moves and content edits never re-render the TabBar
-  const tabs = useEditorStore(
-    useShallow((state) =>
-      state.documents.map((d) => ({
+  // Select a primitive metadata signature so cursor moves and content edits never re-render the TabBar
+  // (avoids zustand useShallow comparing freshly allocated objects inside an array).
+  const tabsSignature = useEditorStore((state) =>
+    state.documents
+      .map(
+        (d) =>
+          `${d.id}\x00${d.name}\x00${d.path || ''}\x00${d.language}\x00${d.isDirty ? 1 : 0}\x00${d.isPinned ? 1 : 0}\x00${d.isReadOnly ? 1 : 0}`
+      )
+      .join('\x01')
+  );
+  const tabs = React.useMemo(
+    () =>
+      useEditorStore.getState().documents.map((d) => ({
         id: d.id,
         name: d.name,
         path: d.path,
@@ -25,8 +33,8 @@ export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
         isDirty: d.isDirty,
         isPinned: d.isPinned,
         isReadOnly: d.isReadOnly,
-      }))
-    )
+      })),
+    [tabsSignature]
   );
   const activeDocumentId = useEditorStore((state) =>
     pane === 'secondary' ? state.secondaryDocumentId : state.activeDocumentId
