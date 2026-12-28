@@ -12,6 +12,8 @@ export function createDiagnosticsLinter(
   docName: string,
   docLanguage?: string
 ): Extension[] {
+  let lastDiagnosticsSig = '';
+
   const customLinter = linter((view: EditorView) => {
     const doc = view.state.doc;
     const diagnostics: Diagnostic[] = [];
@@ -108,16 +110,18 @@ export function createDiagnosticsLinter(
       for (let i = 1; i <= Math.min(doc.lines, 2000); i++) {
         const line = doc.line(i);
         const lineText = line.text;
-
-        // Check for unterminated single/double quotes (if odd number of unescaped quotes)
-        const dqCount = (lineText.match(/(?<!\\)"/g) || []).length;
-        const sqCount = (lineText.match(/(?<!\\)'/g) || []).length;
+        // Fast path: skip lines with no quotes or backticks before allocating regex matches
+        if (lineText.indexOf('"') === -1 && lineText.indexOf("'") === -1) continue;
 
         // Ignore comment lines
         const trimmed = lineText.trim();
         if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) {
           continue;
         }
+
+        // Check for unterminated single/double quotes (if odd number of unescaped quotes)
+        const dqCount = lineText.indexOf('"') !== -1 ? (lineText.match(/(?<!\\)"/g) || []).length : 0;
+        const sqCount = lineText.indexOf("'") !== -1 ? (lineText.match(/(?<!\\)'/g) || []).length : 0;
 
         if (dqCount % 2 !== 0 && !lineText.includes('`')) {
           diagnostics.push({
@@ -157,10 +161,16 @@ export function createDiagnosticsLinter(
       };
     });
 
-    // Update global store asynchronously
-    setTimeout(() => {
-      useDiagnosticsStore.getState().setDiagnostics(docId, storeItems);
-    }, 10);
+    // Skip redundant store update when diagnostics haven't changed (prevents unnecessary StatusBar re-renders)
+    const sig = storeItems.length === 0
+      ? ''
+      : storeItems.map((it) => `${it.from}:${it.to}:${it.severity}:${it.message}`).join('|');
+    if (sig !== lastDiagnosticsSig) {
+      lastDiagnosticsSig = sig;
+      setTimeout(() => {
+        useDiagnosticsStore.getState().setDiagnostics(docId, storeItems);
+      }, 10);
+    }
 
     return diagnostics;
   }, { delay: 500 });

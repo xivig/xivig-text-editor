@@ -44,8 +44,8 @@ describe('Bootstrap 5 & Font Awesome Snippets Extension', () => {
       expect(BUILTIN_EXTENSIONS['xivig.bootstrap5-fontawesome-snippets']).toBe(bootstrap5Extension);
     });
 
-    it('is listed in marketplace extensions with complete metadata and readme', () => {
-      const marketplace = useExtensionStore.getState().marketplace;
+    it('is listed in marketplace extensions with complete metadata and readme', async () => {
+      const marketplace = await useExtensionStore.getState().loadMarketplace();
       const pkg = marketplace.find((m) => m.id === 'xivig-tool-bootstrap5');
       expect(pkg).toBeDefined();
       expect(pkg?.name).toBe('Bootstrap 5 & Font Awesome Snippets');

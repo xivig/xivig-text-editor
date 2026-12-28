@@ -271,7 +271,8 @@ let package = Package(
       expect(autocompletes).toContain(swiftCompletionSource);
     });
 
-    it('is registered and pre-enabled in extensionStore', () => {
+    it('is registered and pre-enabled in extensionStore', async () => {
+      await useExtensionStore.getState().loadMarketplace();
       const state = useExtensionStore.getState();
       const inMarketplace = state.marketplace.find((m) => m.id === 'xivig-tool-swift');
       expect(inMarketplace).toBeDefined();

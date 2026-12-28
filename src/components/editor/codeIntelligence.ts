@@ -526,6 +526,22 @@ export function extractDocumentSymbols(docText: string, language: string): Extra
   return symbols;
 }
 
+// O(1) last-result cache so repeated hovers or calls on unchanged documents never re-scan
+let lastSymText = '';
+let lastSymLang = '';
+let lastSymResult: ExtractedSymbol[] = [];
+
+function extractDocumentSymbolsCached(text: string, lang: string): ExtractedSymbol[] {
+  if (text === lastSymText && lang === lastSymLang) {
+    return lastSymResult;
+  }
+  const result = extractDocumentSymbols(text, lang);
+  lastSymText = text;
+  lastSymLang = lang;
+  lastSymResult = result;
+  return result;
+}
+
 // ============================================================================
 // 3. HOVER DOCUMENTATION EXTENSION (CODEMIRROR 6)
 // ============================================================================
@@ -554,10 +570,10 @@ export const hoverDocsExtension = hoverTooltip((view: EditorView, pos: number, s
       CSS_DOCS[word] ||
       HTML_TAG_DOCS[word];
 
-  // If not in standard library, search for local symbol definition in document
-  if (!info) {
+  // If not in standard library, search for local symbol definition in document (skipped for huge files)
+  if (!info && view.state.doc.length <= 250_000) {
     const fullText = view.state.doc.toString();
-    const symbols = extractDocumentSymbols(
+    const symbols = extractDocumentSymbolsCached(
       fullText,
       activeDocForHover?.language || activeDocForHover?.name || 'js'
     );

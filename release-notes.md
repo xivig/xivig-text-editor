@@ -2,7 +2,21 @@
 
 > **A fast, extensible, cross-platform desktop code editor built for professional developers.**
 
-We are thrilled to announce **XivCode v2.3.0**!
+We are thrilled to announce **XivCode v2.4.0**!
+
+## 🚀 What's New in v2.4.0
+
+### ⚡ Blazing-Fast Startup, Tab Switching & Typing
+- **345 kB Lighter Startup JS (-91.5 kB gzipped)**: Cut `index-*.js` from `1,069.71 kB` down to `827.16 kB` (`-22.7%`), removed `beautify-*.js` (`102.60 kB`) from startup preload via async save formatting and lazy `import()` calls, and split the ~100 KB extension marketplace catalog into a lazy chunk loaded only when opening Extensions.
+- **Lazy-Loaded UI & Faster First Paint**: Lazy-loaded `CommandPalette`, `QuickOpen`, secondary sidebar panels (`Extensions`, `Search`, `Debug`, `Web Toolkit`, `AI`), `SettingsView`, and `ImageViewer`, and removed the render-blocking Google Fonts `@import` plus slow `optimizeLegibility` text shaping on `.cm-editor`.
+- **Instant Tab Switching**: Reused the live CodeMirror `EditorView` with a 20-state LRU cache (`view.setState`), preserving syntax trees, undo/redo history, folds, and scroll positions across tabs.
+- **Butter-Smooth Editing**: Eliminated cursor/typing React re-render storms in `TabBar`, `BreadcrumbBar`, `LinkedFileBanner`, and `Editor`; scoped autocomplete sources per language; optimized `rainbowBrackets` to a single linear syntax-tree pass; cached symbol extraction; and skipped redundant diagnostics/LSP work.
+
+### 🦀 Built-in Rust Inlay Type Hints
+- **Works Out of the Box**: Displays subtle inline `: Type` hints after un-annotated `let` and `for` bindings in `.rs` files even without `rust-analyzer` running — covering primitives/suffixes, strings, `String`, `Vec<T>`, `Option<T>`, `Result<T, E>`, smart pointers, tuples, arrays, ranges, constructors, struct literals, enum variants, function & `async`/`.await` returns, method chains, turbofish, casts, references, and variable propagation.
+- **Smart LSP Handoff**: Automatically hides built-in hints when a live `rust-analyzer` server is running, and prevents duplicate colons or wasted IPC calls in `lspInlayHints`.
+
+---
 
 ## 🚀 What's New in v2.3.0
 

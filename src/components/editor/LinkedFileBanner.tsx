@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, X, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { Plus, X } from 'lucide-react';
 import { useEditorStore } from '../../stores/editorStore';
 import { useFileStore } from '../../stores/fileStore';
 import {
@@ -12,61 +13,73 @@ import {
 import { FileIcon } from '../common/FileIcon';
 
 export const LinkedFileBanner: React.FC = () => {
-  const activeDoc = useEditorStore((state) =>
-    state.documents.find((d) => d.id === state.activeDocumentId)
+  const activeMeta = useEditorStore(
+    useShallow((state) => {
+      const doc = state.documents.find((d) => d.id === state.activeDocumentId);
+      if (!doc) return null;
+      const docName = (doc.name || doc.language || '').toLowerCase();
+      const isHtml = docName.endsWith('.html') || docName.endsWith('.htm') || doc.language === 'html';
+      return {
+        id: doc.id,
+        path: doc.path,
+        isHtml,
+        // Only subscribe to content for HTML files so edits in non-HTML files never re-render this banner
+        content: isHtml ? doc.content : '',
+      };
+    })
   );
   const workspaceRoot = useFileStore((state) => state.currentFolderPath);
 
   const [missingLinks, setMissingLinks] = useState<HtmlLink[]>([]);
   const [dismissedUrls, setDismissedUrls] = useState<Set<string>>(new Set());
+  const lastLinkSigRef = useRef<string>('');
 
   useEffect(() => {
-    if (!activeDoc) {
-      setMissingLinks([]);
-      return;
-    }
-
-    const docName = (activeDoc.name || activeDoc.language || '').toLowerCase();
-    const isHtml = docName.endsWith('.html') || docName.endsWith('.htm') || activeDoc.language === 'html';
-
-    if (!isHtml) {
-      setMissingLinks([]);
-      return;
-    }
-
-    const links = extractHtmlLinks(activeDoc.content);
-    if (links.length === 0) {
-      setMissingLinks([]);
+    if (!activeMeta || !activeMeta.isHtml || !activeMeta.content) {
+      lastLinkSigRef.current = '';
+      setMissingLinks((prev) => (prev.length === 0 ? prev : []));
       return;
     }
 
     let isMounted = true;
+    // Debounce link scanning & disk IPC checks while user is typing in HTML files
+    const timer = setTimeout(() => {
+      const links = extractHtmlLinks(activeMeta.content);
+      if (links.length === 0) {
+        lastLinkSigRef.current = '';
+        if (isMounted) setMissingLinks((prev) => (prev.length === 0 ? prev : []));
+        return;
+      }
 
-    async function verifyLinks() {
-      const missing: HtmlLink[] = [];
-      const currentPath = activeDoc?.path || null;
+      const sig = `${activeMeta.path || ''}|${workspaceRoot || ''}|${links.map((l) => l.url).join('|')}|${Array.from(dismissedUrls).join(',')}`;
+      if (sig === lastLinkSigRef.current) return;
+      lastLinkSigRef.current = sig;
 
-      for (const link of links) {
-        if (dismissedUrls.has(link.url)) continue;
+      (async () => {
+        const missing: HtmlLink[] = [];
+        const currentPath = activeMeta.path || null;
 
-        const resolved = resolveLinkPath(link.url, currentPath, workspaceRoot);
-        const exists = await checkFileExists(resolved);
-        if (!exists) {
-          missing.push(link);
+        for (const link of links) {
+          if (dismissedUrls.has(link.url)) continue;
+
+          const resolved = resolveLinkPath(link.url, currentPath, workspaceRoot);
+          const exists = await checkFileExists(resolved);
+          if (!exists) {
+            missing.push(link);
+          }
         }
-      }
 
-      if (isMounted) {
-        setMissingLinks(missing);
-      }
-    }
-
-    verifyLinks();
+        if (isMounted) {
+          setMissingLinks(missing);
+        }
+      })();
+    }, 450);
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
-  }, [activeDoc?.content, activeDoc?.path, workspaceRoot, dismissedUrls]);
+  }, [activeMeta?.id, activeMeta?.isHtml, activeMeta?.content, activeMeta?.path, workspaceRoot, dismissedUrls]);
 
   if (missingLinks.length === 0) return null;
 
@@ -76,7 +89,7 @@ export const LinkedFileBanner: React.FC = () => {
   const handleCreate = async () => {
     await createAndOpenLinkedFile(
       firstMissing.url,
-      activeDoc?.path || null,
+      activeMeta?.path || null,
       workspaceRoot || null
     );
     setDismissedUrls((prev) => new Set([...prev, firstMissing.url]));

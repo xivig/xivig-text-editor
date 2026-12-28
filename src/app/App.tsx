@@ -8,12 +8,11 @@ import { Editor } from '../components/editor/Editor';
 import { LinkedFileBanner } from '../components/editor/LinkedFileBanner';
 import { BreadcrumbBar } from '../components/editor/BreadcrumbBar';
 import { StatusBar } from '../components/statusbar/StatusBar';
-import { CommandPalette } from '../components/modals/CommandPalette';
-import { QuickOpen } from '../components/modals/QuickOpen';
-import { SearchPanel } from '../components/search/SearchPanel';
 import { UpdateNotificationBanner } from '../components/common/UpdateNotificationBanner';
 
 // Lazy-load heavy panels, previews, and closed modals so startup paints immediately
+const CommandPalette = lazy(() => import('../components/modals/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+const QuickOpen = lazy(() => import('../components/modals/QuickOpen').then((m) => ({ default: m.QuickOpen })));
 const BottomPanel = lazy(() => import('../components/terminal/BottomPanel').then((m) => ({ default: m.BottomPanel })));
 const LivePreviewPane = lazy(() => import('../components/editor/LivePreviewPane').then((m) => ({ default: m.LivePreviewPane })));
 const MarkdownPreviewPane = lazy(() => import('../components/editor/MarkdownPreviewPane').then((m) => ({ default: m.MarkdownPreviewPane })));
@@ -41,6 +40,7 @@ const FormattingSettingsModal = lazy(() => import('../components/modals/Formatti
 const ProjectSwitcherModal = lazy(() => import('../components/modals/ProjectSwitcherModal').then((m) => ({ default: m.ProjectSwitcherModal })));
 const TasksModal = lazy(() => import('../components/modals/TasksModal').then((m) => ({ default: m.TasksModal })));
 const DebugToolbar = lazy(() => import('../components/debug/DebugToolbar').then((m) => ({ default: m.DebugToolbar })));
+import { SearchPanel } from '../components/search/SearchPanel';
 import { useEditorStore } from '../stores/editorStore';
 import { useFileStore } from '../stores/fileStore';
 import { useUIStore } from '../stores/uiStore';
@@ -65,8 +65,7 @@ import { switchSiblingFile } from '../utils/fileSwitcher';
 import { deleteToLineEnd, deleteToLineStart } from '@codemirror/commands';
 import { unfoldAll } from '@codemirror/language';
 import { findNext, findPrevious } from '@codemirror/search';
-import { beautifyActiveEditor, autoIndentAndFormatEditor } from '../utils/beautify';
-import { prepareContentForSave } from '../utils/saveUtils';
+import { prepareContentForSaveAsync } from '../utils/saveUtilsAsync';
 import { navigationHistory } from '../utils/navigationHistory';
 import { useDebugStore } from '../stores/debugStore';
 import { useTaskStore } from '../stores/taskStore';
@@ -141,6 +140,8 @@ export const App: React.FC = () => {
   const closeProjectSwitcherModal = useUIStore((state) => state.closeProjectSwitcherModal);
 
   const isBottomPanelOpen = useUIStore((state) => state.isBottomPanelOpen);
+  const isCommandPaletteOpen = useUIStore((state) => state.isCommandPaletteOpen);
+  const isQuickOpenOpen = useUIStore((state) => state.isQuickOpenOpen);
   const [hasOpenedBottomPanel, setHasOpenedBottomPanel] = React.useState(isBottomPanelOpen);
   useEffect(() => {
     if (isBottomPanelOpen && !hasOpenedBottomPanel) {
@@ -868,7 +869,7 @@ export const App: React.FC = () => {
         e.preventDefault();
         if (!activeDoc) return;
         const view = getActiveEditorView();
-        const contentToSave = prepareContentForSave(activeDoc.content, activeDoc.name, activeDoc.language, view);
+        const contentToSave = await prepareContentForSaveAsync(activeDoc.content, activeDoc.name, activeDoc.language, view);
 
         if (activeDoc.path && window.xivig?.saveFile) {
           const res = await window.xivig.saveFile(activeDoc.path, contentToSave, activeDoc.encoding);
@@ -885,7 +886,7 @@ export const App: React.FC = () => {
         e.preventDefault();
         if (!activeDoc || !window.xivig?.saveFileDialog) return;
         const view = getActiveEditorView();
-        const contentToSave = prepareContentForSave(activeDoc.content, activeDoc.name, activeDoc.language, view);
+        const contentToSave = await prepareContentForSaveAsync(activeDoc.content, activeDoc.name, activeDoc.language, view);
 
         const res = await window.xivig.saveFileDialog(activeDoc.name, contentToSave);
         if (!res.canceled && res.filePath) {
@@ -901,10 +902,12 @@ export const App: React.FC = () => {
           const settings = useSettingsStore.getState().settings;
           if (activeDoc?.path) {
             formatDocumentWithLsp(view, activeDoc.path, settings.tabSize || 2, true, activeDoc.language).then((formatted) => {
-              if (!formatted) beautifyActiveEditor(view);
+              if (!formatted) {
+                import('../utils/beautify').then((m) => m.beautifyActiveEditor(view));
+              }
             });
           } else {
-            beautifyActiveEditor(view);
+            import('../utils/beautify').then((m) => m.beautifyActiveEditor(view));
           }
         }
       } else if (isCtrlOrMeta && e.key === '.') {
@@ -1270,12 +1273,10 @@ export const App: React.FC = () => {
 
       {!isDistractionFree && <StatusBar />}
 
-      {/* Instant-open Modals */}
-      <CommandPalette />
-      <QuickOpen />
-
       {/* Lazy-loaded Modals (mounted only when opened) */}
       <Suspense fallback={null}>
+        {isCommandPaletteOpen && <CommandPalette />}
+        {isQuickOpenOpen && <QuickOpen />}
         {isLanguageSelectorOpen && <LanguageSelectorModal />}
         {isScratchModalOpen && <ScratchFileModal />}
         {isKeymapModalOpen && <KeymapModal />}

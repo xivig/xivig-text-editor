@@ -79,8 +79,23 @@ export function createLanguageCompletionSource(getLanguage: () => string) {
     const activeDoc = useEditorStore.getState().getActiveDocument();
     const docName = activeDoc?.name || '';
     const rawLang = getLanguage() || activeDoc?.language || docName;
-    const docText = context.state.doc.toString();
-    const contextLang = detectContextLanguage(docText, context.pos, rawLang);
+    const lowerRawFast = rawLang.toLowerCase();
+    const lowerNameFast = docName.toLowerCase();
+    const needsMixedContextScan =
+      lowerRawFast.includes('html') ||
+      lowerRawFast.includes('php') ||
+      lowerRawFast.includes('blade') ||
+      /\.(html?|phtml|php|blade\.php|vue|svelte|astro)$/.test(lowerNameFast);
+    const contextLang = needsMixedContextScan
+      ? (() => {
+          const sliceStart = Math.max(0, context.pos - 16_000);
+          return detectContextLanguage(
+            context.state.doc.sliceString(sliceStart, context.pos),
+            context.pos - sliceStart,
+            rawLang
+          );
+        })()
+      : detectContextLanguage('', 0, rawLang);
     const line = context.state.doc.lineAt(context.pos);
     const lineTextBefore = line.text.slice(0, context.pos - line.from);
 

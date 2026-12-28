@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   formatWithPrettier,
   DEFAULT_PRETTIER_SETTINGS,
+} from '../extensions/builtin/productivity/prettierPlugin';
+import {
   lintJavaScriptCode,
   DEFAULT_ESLINT_SETTINGS,
   parseEditorConfig,

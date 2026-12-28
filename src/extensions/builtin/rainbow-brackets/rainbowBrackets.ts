@@ -77,6 +77,82 @@ function isIgnoredSyntaxNode(node: any): boolean {
 }
 
 /**
+ * Collects sorted non-overlapping ignored ranges (strings, comments, regexes)
+ * in a single linear tree.iterate() pass instead of calling tree.resolveInner()
+ * on every bracket character.
+ */
+function collectIgnoredRanges(tree: any, scanFrom: number, scanTo: number): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+
+  tree.iterate({
+    from: scanFrom,
+    to: scanTo,
+    enter(node: any) {
+      const name = node.name || '';
+      if (
+        name === '(' ||
+        name === ')' ||
+        name === '[' ||
+        name === ']' ||
+        name === '{' ||
+        name === '}' ||
+        name === 'InterpolationStart' ||
+        name === 'InterpolationEnd' ||
+        name === 'Interpolation' ||
+        name === 'ParenthesizedExpression' ||
+        name === 'ArrayExpression' ||
+        name === 'ObjectExpression' ||
+        name === 'Block'
+      ) {
+        return true;
+      }
+      if (
+        name.includes('Comment') ||
+        name === 'String' ||
+        name === 'StringContent' ||
+        name.includes('RegExp') ||
+        name === 'EscapeSequence'
+      ) {
+        // For plain String nodes, skip the whole span unless it contains an Interpolation
+        if (name === 'String') {
+          let hasInterpolation = false;
+          let ch = node.node?.firstChild;
+          while (ch) {
+            if (ch.name === 'Interpolation') {
+              hasInterpolation = true;
+              break;
+            }
+            ch = ch.nextSibling;
+          }
+          if (!hasInterpolation) {
+            spans.push([node.from, node.to]);
+            return false;
+          }
+          return true;
+        }
+        spans.push([node.from, node.to]);
+        return false;
+      }
+      return true;
+    },
+  });
+
+  if (spans.length <= 1) return spans;
+  // Merge overlapping/adjacent spans for O(1) forward scan
+  const merged: Array<[number, number]> = [spans[0]];
+  for (let i = 1; i < spans.length; i++) {
+    const prev = merged[merged.length - 1];
+    const curr = spans[i];
+    if (curr[0] <= prev[1]) {
+      if (curr[1] > prev[1]) prev[1] = curr[1];
+    } else {
+      merged.push(curr);
+    }
+  }
+  return merged;
+}
+
+/**
  * Creates rainbow bracket decorations for the current document.
  * Syntax-aware: resolves syntax tree to skip brackets inside strings and comments.
  * Falls back to lexical quote/comment scanning when syntax tree is absent.
@@ -93,12 +169,14 @@ export function createRainbowDecorations(view: EditorView): DecorationSet {
   // Windowed, non-blocking scan around the viewport so typing at the bottom of large files stays sub-millisecond
   const viewFrom = view.viewport.from;
   const viewTo = view.viewport.to;
-  const scanFrom = doc.length > 80_000 ? Math.max(0, viewFrom - 8_000) : 0;
+  const scanFrom = doc.length > 40_000 ? Math.max(0, viewFrom - 4_000) : 0;
   const scanTo = Math.min(doc.length, viewTo + 2_000);
   const tree = syntaxTree(view.state);
   const hasTree = tree && tree.length >= scanTo;
 
   const text = doc.sliceString(scanFrom, scanTo);
+  const ignoredSpans = hasTree ? collectIgnoredRanges(tree, scanFrom, scanTo) : [];
+  let spanIdx = 0;
 
   let inSingleQuote = false;
   let inDoubleQuote = false;
@@ -110,20 +188,17 @@ export function createRainbowDecorations(view: EditorView): DecorationSet {
     const ch = text[i];
     const absPos = scanFrom + i;
 
-    // If syntax tree is available, use resolveInner on bracket candidates
+    // If syntax tree is available, check precomputed ignored spans in O(1) amortized time
     if (hasTree) {
       if (!OPEN_TO_CLOSE[ch] && !CLOSE_TO_OPEN[ch]) {
         continue;
       }
 
-      // Check if candidate bracket is inside string, comment, or regex
-      try {
-        const node = tree.resolveInner(absPos, 1);
-        if (isIgnoredSyntaxNode(node)) {
-          continue;
-        }
-      } catch {
-        // If node resolution fails, proceed with matching
+      while (spanIdx < ignoredSpans.length && ignoredSpans[spanIdx][1] <= absPos) {
+        spanIdx++;
+      }
+      if (spanIdx < ignoredSpans.length && absPos >= ignoredSpans[spanIdx][0] && absPos < ignoredSpans[spanIdx][1]) {
+        continue;
       }
     } else {
       // Fallback lexical scanning for strings/comments when syntax tree is absent

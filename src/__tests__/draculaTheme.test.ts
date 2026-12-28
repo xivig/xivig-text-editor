@@ -40,8 +40,8 @@ describe('Official Dracula Theme Implementation', () => {
     expect(root.getAttribute('data-theme')).toBe('dracula');
   });
 
-  it('includes official Dracula package in Extension Marketplace', () => {
-    const marketplace = useExtensionStore.getState().marketplace;
+  it('includes official Dracula package in Extension Marketplace', async () => {
+    const marketplace = await useExtensionStore.getState().loadMarketplace();
     const draculaPkg = marketplace.find((p) => p.id === 'xivig-theme-dracula');
 
     expect(draculaPkg).toBeDefined();

@@ -1,6 +1,5 @@
 import { Extension as CodeMirrorExtension } from '@codemirror/state';
 import { BuiltinExtensionModule, ExtensionContext } from '../../api/types';
-import { formatWithPrettier, DEFAULT_PRETTIER_SETTINGS } from './prettierPlugin';
 import { createESLintPlugin, DEFAULT_ESLINT_SETTINGS } from './eslintPlugin';
 import { parseEditorConfig, applyEditorConfigTransform, DEFAULT_EDITORCONFIG_SETTINGS } from './editorConfigPlugin';
 import { createErrorLensPlugin, DEFAULT_ERROR_LENS_SETTINGS } from './errorLensPlugin';
@@ -11,7 +10,6 @@ import { createBetterCommentsPlugin, DEFAULT_BETTER_COMMENTS_SETTINGS } from './
 import { scanDocumentForTodos, DEFAULT_TODO_TREE_SETTINGS } from './todoTreePlugin';
 
 export * from './types';
-export * from './prettierPlugin';
 export * from './eslintPlugin';
 export * from './editorConfigPlugin';
 export * from './errorLensPlugin';

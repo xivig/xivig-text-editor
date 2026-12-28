@@ -2,7 +2,6 @@ import { EditorView } from '@codemirror/view';
 import { useFormatStore } from './formatStore';
 import { formatDocumentWithLsp } from '../lsp/lspFormatting';
 import { organizeImports } from '../lsp/lspCodeActions';
-import { beautifyCode } from '../utils/beautify';
 
 /**
  * Formats an entire CodeMirror document using the configured pipeline:
@@ -54,8 +53,9 @@ export async function formatDocument(
     }
   }
 
-  // 3. Fallback to js-beautify (prefer filePath for accurate extension detection)
+  // 3. Fallback to js-beautify (lazy-loaded so it stays out of startup preload)
   try {
+    const { beautifyCode } = await import('../utils/beautify');
     const beautified = beautifyCode(currentText, filePath || targetLang, undefined, targetLang);
     if (beautified && beautified !== currentText) {
       view.dispatch({
@@ -88,8 +88,9 @@ export async function formatSelection(
 
   const targetLang = (language || 'javascript').toLowerCase();
 
-  // Try formatting the selected snippet with beautifier
+  // Try formatting the selected snippet with beautifier (lazy-loaded)
   try {
+    const { beautifyCode } = await import('../utils/beautify');
     const formatted = beautifyCode(selectedText, filePath || targetLang, undefined, targetLang);
     if (formatted && formatted !== selectedText) {
       view.dispatch({

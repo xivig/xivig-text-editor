@@ -259,6 +259,9 @@ export class ExtensionManager {
    * Update an extension setting and notify active extensions.
    */
   setSetting(key: string, value: any) {
+    if (this.settingsStore.has(key) && Object.is(this.settingsStore.get(key), value)) {
+      return;
+    }
     this.settingsStore.set(key, value);
     // If setting belongs to rainbow brackets, update module settings directly
     if (key.startsWith('rainbow.')) {

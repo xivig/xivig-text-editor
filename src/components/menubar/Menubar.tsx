@@ -9,7 +9,6 @@ import { useBuildStore } from '../../stores/buildStore';
 import { useLiveServerStore } from '../../stores/liveServerStore';
 import { getActiveEditorView } from '../editor/editorViewRegistry';
 import { expandEmmetCommand, resolveEmmetSyntaxAtPosition } from '../editor/emmet';
-import { beautifyActiveEditor, autoIndentAndFormatEditor } from '../../utils/beautify';
 import {
   useLspStore,
   formatDocumentWithLsp,
@@ -17,7 +16,7 @@ import {
   requestLspCodeActions,
   executeLspCodeAction,
 } from '../../lsp';
-import { prepareContentForSave } from '../../utils/saveUtils';
+import { prepareContentForSaveAsync } from '../../utils/saveUtilsAsync';
 import { smartToggleLineComment, smartToggleBlockComment } from '../../utils/commentUtils';
 import {
   sortLines,
@@ -158,7 +157,7 @@ export const Menubar: React.FC = () => {
   const handleSaveFile = async () => {
     if (!activeDoc) return;
     const view = getActiveEditorView();
-    const contentToSave = prepareContentForSave(activeDoc.content, activeDoc.name, activeDoc.language, view);
+    const contentToSave = await prepareContentForSaveAsync(activeDoc.content, activeDoc.name, activeDoc.language, view);
 
     if (activeDoc.path && window.xivig?.saveFile) {
       const res = await window.xivig.saveFile(activeDoc.path, contentToSave, activeDoc.encoding);
@@ -176,7 +175,7 @@ export const Menubar: React.FC = () => {
   const handleSaveAs = async () => {
     if (!activeDoc || !window.xivig?.saveFileDialog) return;
     const view = getActiveEditorView();
-    const contentToSave = prepareContentForSave(activeDoc.content, activeDoc.name, activeDoc.language, view);
+    const contentToSave = await prepareContentForSaveAsync(activeDoc.content, activeDoc.name, activeDoc.language, view);
 
     const res = await window.xivig.saveFileDialog(activeDoc.name, contentToSave);
     if (!res.canceled && res.filePath) {
@@ -714,10 +713,12 @@ export const Menubar: React.FC = () => {
           if (view) {
             if (activeDoc?.path) {
               formatDocumentWithLsp(view, activeDoc.path, 2, true, activeDoc.language).then((done) => {
-                if (!done) beautifyActiveEditor(view);
+                if (!done) {
+                  import('../../utils/beautify').then((m) => m.beautifyActiveEditor(view));
+                }
               });
             } else {
-              beautifyActiveEditor(view);
+              import('../../utils/beautify').then((m) => m.beautifyActiveEditor(view));
             }
           }
         },

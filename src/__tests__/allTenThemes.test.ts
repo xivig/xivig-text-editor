@@ -141,8 +141,8 @@ describe('10 Fully Functional Featured Themes Suite', () => {
     expect(document.documentElement.style.getPropertyValue('--xivig-accent')).toBe('#88c0d0');
   });
 
-  it('verifies marketplace packages for the newly added themes', () => {
-    const marketplace = useExtensionStore.getState().marketplace;
+  it('verifies marketplace packages for the newly added themes', async () => {
+    const marketplace = await useExtensionStore.getState().loadMarketplace();
 
     const gruvboxPkg = marketplace.find((p) => p.id === 'xivig-theme-gruvbox-dark');
     expect(gruvboxPkg).toBeDefined();

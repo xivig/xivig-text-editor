@@ -5,7 +5,6 @@ import { useUIStore } from '../../stores/uiStore';
 import { useBuildStore } from '../../stores/buildStore';
 import { getActiveEditorView } from '../editor/editorViewRegistry';
 import { goToDefinition, peekDefinition, findReferences, renameSymbol } from '../editor/codeIntelligence';
-import { beautifyActiveEditor } from '../../utils/beautify';
 import { smartToggleLineComment, smartToggleBlockComment } from '../../utils/commentUtils';
 import {
   writeClipboardText,
@@ -307,7 +306,7 @@ export const FileContextMenu: React.FC<FileContextMenuProps> = ({
     onClose();
     const view = getActiveEditorView();
     if (view) {
-      beautifyActiveEditor(view);
+      import('../../utils/beautify').then((m) => m.beautifyActiveEditor(view));
     }
   };
 

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, Suspense, lazy } from 'react';
 import {
   Folder,
   FolderOpen,
@@ -28,11 +28,11 @@ import { useEditorStore } from '../../stores/editorStore';
 import { useUIStore } from '../../stores/uiStore';
 import { FileItem } from '../../types/editor';
 import { FileIcon, FolderIcon } from '../common/FileIcon';
-import { ExtensionsView } from '../extensions/ExtensionsView';
-import { ProjectSearchView } from '../search/ProjectSearchView';
-import { DebugPanel } from '../debug/DebugPanel';
-import { WebToolkitPanel } from '../webToolkit/WebToolkitPanel';
-import { AiAssistantPanel } from '../ai/AiAssistantPanel';
+const ExtensionsView = lazy(() => import('../extensions/ExtensionsView').then((m) => ({ default: m.ExtensionsView })));
+const ProjectSearchView = lazy(() => import('../search/ProjectSearchView').then((m) => ({ default: m.ProjectSearchView })));
+const DebugPanel = lazy(() => import('../debug/DebugPanel').then((m) => ({ default: m.DebugPanel })));
+const WebToolkitPanel = lazy(() => import('../webToolkit/WebToolkitPanel').then((m) => ({ default: m.WebToolkitPanel })));
+const AiAssistantPanel = lazy(() => import('../ai/AiAssistantPanel').then((m) => ({ default: m.AiAssistantPanel })));
 import { FileContextMenu, ContextMenuTarget } from '../common/FileContextMenu';
 import {
   handleDropTransfer,
@@ -1287,7 +1287,11 @@ export const Sidebar: React.FC = () => {
           </>
         )}
 
-        {activeView === 'search' && <ProjectSearchView />}
+        {activeView === 'search' && (
+          <Suspense fallback={null}>
+            <ProjectSearchView />
+          </Suspense>
+        )}
 
         {activeView === 'git' && (
           <div style={{ padding: '12px' }}>
@@ -1665,7 +1669,11 @@ export const Sidebar: React.FC = () => {
           </div>
         )}
 
-        {activeView === 'extensions' && <ExtensionsView />}
+        {activeView === 'extensions' && (
+          <Suspense fallback={null}>
+            <ExtensionsView />
+          </Suspense>
+        )}
 
         {activeView === 'settings' && (
           <div style={{ padding: '16px' }}>
@@ -1686,11 +1694,21 @@ export const Sidebar: React.FC = () => {
           </div>
         )}
 
-        {activeView === 'debug' && <DebugPanel />}
-        {activeView === 'web' && (
-          <WebToolkitPanel onOpenCssHelpers={(tab) => useUIStore.getState().openCssHelpers(tab)} />
+        {activeView === 'debug' && (
+          <Suspense fallback={null}>
+            <DebugPanel />
+          </Suspense>
         )}
-        {activeView === 'ai' && <AiAssistantPanel />}
+        {activeView === 'web' && (
+          <Suspense fallback={null}>
+            <WebToolkitPanel onOpenCssHelpers={(tab) => useUIStore.getState().openCssHelpers(tab)} />
+          </Suspense>
+        )}
+        {activeView === 'ai' && (
+          <Suspense fallback={null}>
+            <AiAssistantPanel />
+          </Suspense>
+        )}
       </div>
 
       {/* Context Menu */}

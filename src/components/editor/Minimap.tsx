@@ -21,6 +21,16 @@ export const Minimap: React.FC<MinimapProps> = ({ view, docVersion = 0, content 
   const lastSizeRef = useRef<{ w: number; h: number; dpr: number }>({ w: 0, h: 0, dpr: 0 });
 
   // Render document lines on canvas (debounced + sampled directly from CodeMirror doc, zero split('\n'))
+  const [internalTick, setInternalTick] = useState(0);
+  useEffect(() => {
+    if (!isMinimapOpen || !view) return;
+    const onDocChange = () => setInternalTick((n) => n + 1);
+    view.dom.addEventListener('xivig:doc-change', onDocChange);
+    return () => {
+      view.dom.removeEventListener('xivig:doc-change', onDocChange);
+    };
+  }, [isMinimapOpen, view]);
+
   useEffect(() => {
     if (!isMinimapOpen || !canvasRef.current || !containerRef.current) return;
 
@@ -110,7 +120,7 @@ export const Minimap: React.FC<MinimapProps> = ({ view, docVersion = 0, content 
       clearTimeout(timer);
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [isMinimapOpen, view, docVersion, content, themeId]);
+  }, [isMinimapOpen, view, docVersion, internalTick, content, themeId]);
 
   // Track editor scroll position and update viewport slider
   useEffect(() => {

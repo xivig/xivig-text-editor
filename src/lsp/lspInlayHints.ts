@@ -1,12 +1,27 @@
 import { ViewPlugin, ViewUpdate, EditorView, Decoration, DecorationSet, WidgetType } from '@codemirror/view';
-import { Extension, RangeSetBuilder } from '@codemirror/state';
+import { Extension, RangeSetBuilder, StateEffect } from '@codemirror/state';
 import { LspClient } from './lspClient';
+import { useLspStore } from './lspStore';
 import { positionToOffset, offsetToPosition } from './lspUtils';
-import { InlayHint, InlayHintKind } from './types';
+import { InlayHintKind } from './types';
+
+const setLspInlayHintsEffect = StateEffect.define<DecorationSet>();
+
+function hasRunningLspForLanguage(languageId: string): boolean {
+  const servers = useLspStore.getState().servers || [];
+  const norm = (languageId || '').toLowerCase();
+  return servers.some(
+    (s) => s.status === 'running' && (s.languages?.some((l) => l.toLowerCase() === norm) ?? false)
+  );
+}
 
 class InlayHintWidget extends WidgetType {
   constructor(private label: string, private kind?: InlayHintKind) {
     super();
+  }
+
+  eq(other: InlayHintWidget): boolean {
+    return other.label === this.label && other.kind === this.kind;
   }
 
   toDOM(): HTMLElement {
@@ -20,15 +35,20 @@ class InlayHintWidget extends WidgetType {
     span.style.fontStyle = 'italic';
     span.style.padding = '0 2px';
 
+    const raw = this.label.trim();
     if (this.kind === InlayHintKind.Parameter) {
-      span.textContent = `${this.label}:`;
+      span.textContent = raw.endsWith(':') ? raw : `${raw}:`;
     } else if (this.kind === InlayHintKind.Type) {
-      span.textContent = `: ${this.label}`;
+      span.textContent = raw.startsWith(':') ? raw : `: ${raw}`;
     } else {
-      span.textContent = this.label;
+      span.textContent = raw;
     }
 
     return span;
+  }
+
+  ignoreEvent(): boolean {
+    return true;
   }
 }
 
@@ -39,19 +59,38 @@ export function createLspInlayHintsExtension(filePath: string, languageId: strin
     class {
       decorations: DecorationSet = Decoration.none;
       private timer: NodeJS.Timeout | null = null;
+      private destroyed = false;
 
       constructor(view: EditorView) {
-        this.fetchHints(view);
+        if (hasRunningLspForLanguage(languageId)) {
+          this.fetchHints(view);
+        }
       }
 
       update(update: ViewUpdate) {
+        for (const tr of update.transactions) {
+          for (const eff of tr.effects) {
+            if (eff.is(setLspInlayHintsEffect)) {
+              this.decorations = eff.value;
+              return;
+            }
+          }
+        }
+        if (update.docChanged) {
+          this.decorations = this.decorations.map(update.changes);
+        }
         if (update.docChanged || update.viewportChanged) {
           if (this.timer) clearTimeout(this.timer);
+          if (!hasRunningLspForLanguage(languageId)) {
+            this.decorations = Decoration.none;
+            return;
+          }
           this.timer = setTimeout(() => this.fetchHints(update.view), 300);
         }
       }
 
       async fetchHints(view: EditorView) {
+        if (!hasRunningLspForLanguage(languageId)) return;
         const startPos = offsetToPosition(view.state.doc, view.viewport.from);
         const endPos = offsetToPosition(view.state.doc, view.viewport.to);
 
@@ -61,8 +100,10 @@ export function createLspInlayHintsExtension(filePath: string, languageId: strin
           languageId
         );
 
+        if (this.destroyed) return;
+
         if (!hints || hints.length === 0) {
-          this.decorations = Decoration.none;
+          view.dispatch({ effects: setLspInlayHintsEffect.of(Decoration.none) });
           return;
         }
 
@@ -86,11 +127,11 @@ export function createLspInlayHintsExtension(filePath: string, languageId: strin
           }
         }
 
-        this.decorations = builder.finish();
-        view.requestMeasure();
+        view.dispatch({ effects: setLspInlayHintsEffect.of(builder.finish()) });
       }
 
       destroy() {
+        this.destroyed = true;
         if (this.timer) clearTimeout(this.timer);
       }
     },

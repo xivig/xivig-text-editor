@@ -1,4 +1,5 @@
 import React from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { X, Plus, Circle, Columns, Rows, Square, Eye, BookOpen, Play, Pin, Lock } from 'lucide-react';
 import { useEditorStore, SplitLayout } from '../../stores/editorStore';
 import { useBuildStore } from '../../stores/buildStore';
@@ -13,7 +14,20 @@ interface TabBarProps {
 }
 
 export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
-  const documents = useEditorStore((state) => state.documents);
+  // Select only tab metadata so cursor moves and content edits never re-render the TabBar
+  const tabs = useEditorStore(
+    useShallow((state) =>
+      state.documents.map((d) => ({
+        id: d.id,
+        name: d.name,
+        path: d.path,
+        language: d.language,
+        isDirty: d.isDirty,
+        isPinned: d.isPinned,
+        isReadOnly: d.isReadOnly,
+      }))
+    )
+  );
   const activeDocumentId = useEditorStore((state) =>
     pane === 'secondary' ? state.secondaryDocumentId : state.activeDocumentId
   );
@@ -32,9 +46,7 @@ export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
   const previewMode = useEditorStore((state) => state.previewMode);
   const togglePreview = useEditorStore((state) => state.togglePreview);
 
-  const activeDoc = useEditorStore((state) =>
-    state.documents.find((d) => d.id === (pane === 'secondary' ? state.secondaryDocumentId : state.activeDocumentId))
-  );
+  const activeDoc = tabs.find((d) => d.id === activeDocumentId);
   const isMarkdown = activeDoc?.language === 'markdown' || activeDoc?.name.endsWith('.md');
 
   const isRunning = useBuildStore((state) => state.isRunning);
@@ -55,7 +67,7 @@ export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
   const [dropTargetTabId, setDropTargetTabId] = React.useState<string | null>(null);
 
   const handleRequestClose = (docId: string) => {
-    const doc = documents.find((d) => d.id === docId);
+    const doc = useEditorStore.getState().documents.find((d) => d.id === docId);
     if (doc && doc.isDirty) {
       openDirtyCloseModal(docId);
     } else {
@@ -64,7 +76,7 @@ export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
   };
 
   const handleSaveAndClose = async (docId: string) => {
-    const doc = documents.find((d) => d.id === docId);
+    const doc = useEditorStore.getState().documents.find((d) => d.id === docId);
     if (doc) {
       if (doc.path && window.xivig?.saveFile) {
         const res = await window.xivig.saveFile(doc.path, doc.content, doc.encoding);
@@ -129,7 +141,7 @@ export const TabBar: React.FC<TabBarProps> = ({ pane = 'primary' }) => {
           }
         }}
       >
-        {documents.map((doc) => {
+        {tabs.map((doc) => {
           const isActive = doc.id === activeDocumentId;
 
           return (

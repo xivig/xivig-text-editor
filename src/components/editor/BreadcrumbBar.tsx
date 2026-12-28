@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { ChevronRight, Folder } from 'lucide-react';
 import { useEditorStore } from '../../stores/editorStore';
 import { useUIStore } from '../../stores/uiStore';
@@ -10,13 +11,21 @@ interface BreadcrumbBarProps {
 }
 
 export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ pane = 'primary' }) => {
-  const activeDocId = useEditorStore((state) => (pane === 'secondary' ? state.secondaryDocumentId : state.activeDocumentId));
-  const documents = useEditorStore((state) => state.documents);
+  const activeDoc = useEditorStore(
+    useShallow((state) => {
+      const targetId = pane === 'secondary' ? state.secondaryDocumentId : state.activeDocumentId;
+      const doc = state.documents.find((d) => d.id === targetId);
+      if (!doc) return null;
+      return {
+        path: doc.path,
+        name: doc.name,
+        language: doc.language,
+        content: doc.content,
+        line: doc.cursor.line,
+      };
+    })
+  );
   const openQuickOpenWithMode = useUIStore((state) => state.openQuickOpenWithMode);
-
-  const activeDoc = useMemo(() => {
-    return documents.find((d) => d.id === activeDocId);
-  }, [documents, activeDocId]);
 
   // Determine path segments
   const pathSegments = useMemo(() => {
@@ -29,7 +38,7 @@ export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ pane = 'primary' }
 
   // Cache extracted symbols separately from cursor line so arrowing up/down never re-parses the file
   const documentSymbols = useMemo<ExtractedSymbol[]>(() => {
-    if (!activeDoc?.content) return [];
+    if (!activeDoc?.content || activeDoc.content.length > 250_000) return [];
     try {
       return extractDocumentSymbols(activeDoc.content, activeDoc.language || 'js');
     } catch {
@@ -39,8 +48,8 @@ export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ pane = 'primary' }
 
   // Determine active symbol at cursor
   const activeSymbol = useMemo<ExtractedSymbol | null>(() => {
-    if (!activeDoc?.cursor || documentSymbols.length === 0) return null;
-    const currentLine = activeDoc.cursor.line;
+    if (!activeDoc || documentSymbols.length === 0) return null;
+    const currentLine = activeDoc.line;
     let bestMatch: ExtractedSymbol | null = null;
     for (const sym of documentSymbols) {
       if (sym.line <= currentLine && (!bestMatch || sym.line > bestMatch.line)) {
@@ -48,7 +57,7 @@ export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ pane = 'primary' }
       }
     }
     return bestMatch;
-  }, [documentSymbols, activeDoc?.cursor?.line]);
+  }, [documentSymbols, activeDoc?.line]);
 
   if (!activeDoc) return null;
 

@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.4.0] - 2026-12-29 — *Release 2.4.0: Blazing-Fast Startup, Instant Tab Switching & Built-in Rust Type Hints*
+
+### ⚡ Blazing-Fast Startup, Tab Switching & Typing
+* **345 kB Lighter Startup JS (-91.5 kB gzipped)**: Reduced `dist/assets/index-*.js` from `1,069.71 kB` to `827.16 kB` (`-22.7%`), removed `beautify-*.js` (`102.60 kB`) from startup preload via async `prepareContentForSaveAsync()` (`src/utils/saveUtilsAsync.ts`) and lazy `import()` calls in `formatService.ts`, `App.tsx`, `Menubar.tsx`, `Editor.tsx`, and `FileContextMenu.tsx`, and removed the unused `prettierPlugin` re-export from `src/extensions/builtin/productivity/index.ts`.
+* **Lazy-Loaded Extension Catalog & Secondary UI**: Split the ~100 KB marketplace catalog out of `src/stores/extensionStore.ts` into `src/stores/extensionCatalog.ts` (`loadMarketplace()`), lazily loaded and conditionally mounted `CommandPalette` and `QuickOpen` in `src/app/App.tsx`, lazily loaded secondary sidebar views (`ExtensionsView`, `ProjectSearchView`, `DebugPanel`, `WebToolkitPanel`, `AiAssistantPanel`) in `src/components/sidebar/Sidebar.tsx`, and lazily loaded `SettingsView` and `ImageViewer` in `src/components/editor/Editor.tsx`.
+* **Faster Initial Paint & Text Shaping**: Removed the render-blocking external Google Fonts `@import` and switched `.cm-editor` from `text-rendering: optimizeLegibility` to `auto` in `src/styles/global.css`.
+* **Instant Tab Switching (`EditorState` LRU Cache)**: Reused the live CodeMirror `EditorView` per pane via `view.setState()` backed by a 20-entry LRU cache (files ≤ 1.5 MB) preserving syntax trees, undo/redo history, folds, and scroll positions across tab switches, and added `prevAppliedRef` guards to skip 8 redundant compartment `reconfigure` transactions on mount/switch.
+* **Eliminated React Re-Render Storms**: Switched `TabBar.tsx`, `BreadcrumbBar.tsx`, `LinkedFileBanner.tsx`, and `Editor.tsx` to `useShallow` metadata selectors, synced external updates via `useEditorStore.subscribe()`, notified `Minimap.tsx` via a lightweight `xivig:doc-change` DOM event, debounced HTML link disk checks (`450ms`) with URL signature caching, and short-circuited `extensionManager.setSetting()` when unchanged.
+* **Faster Language Plugins & Completions**: Added `buildCompletionSourcesForDoc()` to register only language-relevant completers instead of all 35+, replaced per-bracket `tree.resolveInner()` calls in `rainbowBrackets.ts` with a single linear `tree.iterate()` pass over merged ignored spans, fast-skipped quote-less lines and redundant store updates in `diagnosticsLinter.ts`, added an O(1) last-result symbol cache in `codeIntelligence.ts`, and replaced unconditional `doc.toString()` calls in `completions/index.ts` and Emmet key handlers with bounded slices.
+
+### 🦀 Built-in Rust Inlay Type Hints
+* **Zero-Config Rust Type Hints (`src/extensions/builtin/rust/rustTypeHints.ts`)**: Added inline `: Type` inlay hints for un-annotated `let` and `for` bindings in `.rs` files without requiring `rust-analyzer` to be running. Supports primitives/suffixes, strings/raw strings/byte strings, `String`, `PathBuf`, `Vec<T>`, maps/sets, `Option<T>`, `Result<T, E>`, smart pointers (`Box`/`Rc`/`Arc`/`Mutex`/`RwLock`/`RefCell`/`Cell`), tuples, arrays, ranges, `Type::new`/`default`/`from`, struct literals, enum variants, local function & `async fn`/`.await` return types, common method chains (`.to_string()`, `.len()`, `.parse::<T>()`, `.collect::<T>()`, `.unwrap()`, `.ok()`, `.as_ref()`, `.clone()`, `.get()`, etc.), `&`/`&mut` references, `as` casts, variable propagation, and `for` loop element types. Skips annotated bindings, `_` wildcards, comments, and files > 250 KB.
+* **Seamless `rust-analyzer` LSP Integration**: Automatically yields whenever a `rust-analyzer` LSP server is `running`, and hardened `src/lsp/lspInlayHints.ts` to skip IPC calls when no LSP server is running, prevent double-colons on labels, map decorations while typing, and apply updates via `StateEffect`.
+
+### ✅ Tests
+* Updated marketplace tests to `await loadMarketplace()`, updated `essentialProductivityExtensions.test.ts` to import `formatWithPrettier` directly, and added 4 Rust inlay type hint test suites in `src/__tests__/rustExtensions.test.ts`.
+
+---
+
 ## [2.3.0] - 2026-12-28 — *Release 2.3.0: Rust Language Pack, TOML Highlighting & `.env`/Dotfile Rename Fixes*
 
 ### 🦀 Rust Language Pack

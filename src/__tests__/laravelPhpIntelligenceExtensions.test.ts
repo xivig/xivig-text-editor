@@ -64,8 +64,8 @@ describe('Laravel All in One & PHP Intelligence Extensions', () => {
       expect(BUILTIN_EXTENSIONS['xivig.php-intelligence']).toBe(phpIntelligenceExtension);
     });
 
-    it('both extensions are listed in marketplace store with rich metadata', () => {
-      const marketplace = useExtensionStore.getState().marketplace;
+    it('both extensions are listed in marketplace store with rich metadata', async () => {
+      const marketplace = await useExtensionStore.getState().loadMarketplace();
 
       const laravelPkg = marketplace.find((m) => m.id === 'xivig-tool-laravel');
       expect(laravelPkg).toBeDefined();

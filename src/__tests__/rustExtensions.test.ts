@@ -12,6 +12,8 @@ import {
   parseCratesDependencies,
   checkCratesUpdates,
   RUST_DOCS,
+  inferRustTypeHints,
+  createRustTypeHintsExtension,
 } from '../extensions/builtin/rust';
 import { extractDocumentSymbols } from '../components/editor/codeIntelligence';
 import { detectLanguageName, getLanguageExtension, tomlLanguage } from '../components/editor/languageSupport';
@@ -265,6 +267,138 @@ fn creates_user() {}
       expect(detectLanguageName('Cargo.toml')).toBe('TOML');
       expect(RUST_DOCS.Option?.signature).toContain('enum Option<T>');
       expect(RUST_DOCS.println?.name).toBe('println!');
+    });
+  });
+
+  describe('Rust Inlay Type Hints', () => {
+    it('infers primitive, literal, suffix, string, and byte types', () => {
+      const code = [
+        'let count = 42;',
+        'let big = 100u64;',
+        'let price = 9.99;',
+        'let half = 0.5f32;',
+        'let ok = true;',
+        'let ch = \'a\';',
+        'let b = b\'x\';',
+        'let msg = "hello";',
+        'let raw = r#"world"#;',
+        'let bytes = b"abc";',
+      ].join('\n');
+
+      const hints = inferRustTypeHints(code);
+      const byName = Object.fromEntries(hints.map((h) => [h.name, h.type]));
+
+      expect(byName).toEqual({
+        count: 'i32',
+        big: 'u64',
+        price: 'f64',
+        half: 'f32',
+        ok: 'bool',
+        ch: 'char',
+        b: 'u8',
+        msg: '&str',
+        raw: '&str',
+        bytes: '&[u8]',
+      });
+    });
+
+    it('infers String, Vec, Option, Result, smart pointers, tuples, and arrays', () => {
+      const code = [
+        'let name = String::from("XivCode");',
+        'let greeting = format!("hi {}", name);',
+        'let nums = vec![1, 2, 3];',
+        'let empty_vec = Vec::new();',
+        'let map = HashMap::new();',
+        'let opt = Some(42);',
+        'let ok_val = Ok("done");',
+        'let err_val = Err(404u16);',
+        'let boxed = Box::new(true);',
+        'let pair = (1, "a");',
+        'let arr = [0u8; 4];',
+      ].join('\n');
+
+      const hints = inferRustTypeHints(code);
+      const byName = Object.fromEntries(hints.map((h) => [h.name, h.type]));
+
+      expect(byName).toEqual({
+        name: 'String',
+        greeting: 'String',
+        nums: 'Vec<i32>',
+        empty_vec: 'Vec<_>',
+        map: 'HashMap<_, _>',
+        opt: 'Option<i32>',
+        ok_val: 'Result<&str, _>',
+        err_val: 'Result<_, u16>',
+        boxed: 'Box<bool>',
+        pair: '(i32, &str)',
+        arr: '[u8; 4]',
+      });
+    });
+
+    it('propagates variables, unwraps methods, resolves turbofish, casts, and function returns', () => {
+      const code = [
+        'fn compute(n: i32) -> User {',
+        '    User::new()',
+        '}',
+        'async fn load_count() -> usize { 1 }',
+        'let raw = "42";',
+        'let owned = raw.to_string();',
+        'let len = owned.len();',
+        'let parsed = raw.parse::<i64>();',
+        'let num = parsed.unwrap();',
+        'let user = compute(1);',
+        'let copy = user.clone();',
+        'let async_len = load_count().await;',
+        'let wide = num as i128;',
+        'let explicit: f64 = 1.0;',
+        'let _ = 123;',
+        '// let commented = 99;',
+      ].join('\n');
+
+      const hints = inferRustTypeHints(code);
+      const byName = Object.fromEntries(hints.map((h) => [h.name, h.type]));
+
+      expect(byName.raw).toBe('&str');
+      expect(byName.owned).toBe('String');
+      expect(byName.len).toBe('usize');
+      expect(byName.parsed).toBe('Result<i64, _>');
+      expect(byName.num).toBe('i64');
+      expect(byName.user).toBe('User');
+      expect(byName.copy).toBe('User');
+      expect(byName.async_len).toBe('usize');
+      expect(byName.wide).toBe('i128');
+      expect(byName.explicit).toBeUndefined();
+      expect(byName._).toBeUndefined();
+      expect(byName.commented).toBeUndefined();
+    });
+
+    it('infers for-loop element types and creates CodeMirror ViewPlugin cleanly', () => {
+      const code = [
+        'let items = vec!["a", "b"];',
+        'for item in items.iter() {',
+        '    println!("{}", item);',
+        '}',
+        'for idx in 0..5 {',
+        '    println!("{}", idx);',
+        '}',
+        'for line in "a\\nb".lines() {',
+        '    println!("{}", line);',
+        '}',
+      ].join('\n');
+
+      const hints = inferRustTypeHints(code);
+      const byName = Object.fromEntries(hints.map((h) => [h.name, h.type]));
+      expect(byName.item).toBe('&&str');
+      expect(byName.idx).toBe('i32');
+      expect(byName.line).toBe('&str');
+
+      // Extension creates valid state for both Rust and non-Rust predicates
+      expect(() =>
+        EditorState.create({
+          doc: 'let x = 42;',
+          extensions: [createRustTypeHintsExtension(() => true)],
+        })
+      ).not.toThrow();
     });
   });
 });

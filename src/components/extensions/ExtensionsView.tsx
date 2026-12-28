@@ -37,8 +37,14 @@ export const ExtensionsView: React.FC = () => {
   const toggleEnableExtension = useExtensionStore((state) => state.toggleEnableExtension);
   const selectedExtension = useExtensionStore((state) => state.selectedExtension);
   const selectExtension = useExtensionStore((state) => state.selectExtension);
+  const loadMarketplace = useExtensionStore((state) => state.loadMarketplace);
   const currentTheme = useSettingsStore((state) => state.settings.theme);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
+
+  // Lazy-load the marketplace catalog only when the Extensions sidebar panel opens
+  useEffect(() => {
+    loadMarketplace();
+  }, [loadMarketplace]);
 
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'marketplace' | 'installed'>('marketplace');

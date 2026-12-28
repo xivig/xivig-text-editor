@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 @import "./variables.css";
 @import "../extensions/builtin/rainbow-brackets/styles.css";
 
@@ -91,7 +90,7 @@ input, textarea {
   line-height: var(--xivig-line-height-code) !important;
   font-variant-ligatures: var(--xivig-font-ligatures, contextual) !important;
   font-feature-settings: var(--xivig-font-features, "liga" 1, "calt" 1) !important;
-  text-rendering: optimizeLegibility !important;
+  text-rendering: auto !important;
   background-color: var(--xivig-editor) !important;
   color: var(--xivig-text) !important;
 }
